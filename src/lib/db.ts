@@ -9,7 +9,7 @@ types.setTypeParser(1114, (v) => new Date(v + "Z").toISOString());
 types.setTypeParser(1184, (v) => new Date(v).toISOString());
 
 declare global {
-  var __rvccPool: Pool | undefined;
+  var __phepplPool: Pool | undefined;
 }
 
 function createPool() {
@@ -22,7 +22,7 @@ function createPool() {
     idleTimeoutMillis: 10_000, // give idle connections back quickly
   });
 }
-export const pool: Pool = (globalThis.__rvccPool ??= createPool());
+export const pool: Pool = (globalThis.__phepplPool ??= createPool());
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;

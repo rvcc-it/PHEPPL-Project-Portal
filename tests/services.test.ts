@@ -384,7 +384,7 @@ describe("User management + roles", () => {
   let uid: string;
   test("create user: stored with hashed temp password, must change at first login", async () => {
     const roles = (await sysQuery(`select id, code from "proj-dashboard-roles"`)).rows;
-    const r = await createUser(admin, { email: "zz.test.user@demo.rvcc.test", username: "", fullName: "ZZ Test User", department: "QA", jobTitle: "Tester", phone: "", roleId: roles.find((x) => x.code === "viewer")!.id, password: "" });
+    const r = await createUser(admin, { email: "zz.test.user@demo.pheppl.test", username: "", fullName: "ZZ Test User", department: "QA", jobTitle: "Tester", phone: "", roleId: roles.find((x) => x.code === "viewer")!.id, password: "" });
     uid = r.id;
     createdUsers.push(uid);
     assert.ok(r.tempPassword && r.tempPassword.length >= 12);
@@ -393,8 +393,8 @@ describe("User management + roles", () => {
     assert.notEqual(cred.password_hash, r.tempPassword);
     assert.equal(cred.must_change_password, true);
     assert.ok(await verifyPassword(r.tempPassword!, cred.password_hash));
-    await rejects(createUser(admin, { email: "ZZ.test.user@demo.rvcc.test", username: "", fullName: "dup", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" }), AppError, /already exists/);
-    await rejects(createUser(ahmed, { email: "zz.x@demo.rvcc.test", username: "", fullName: "No Way", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" }), ForbiddenError);
+    await rejects(createUser(admin, { email: "ZZ.test.user@demo.pheppl.test", username: "", fullName: "dup", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" }), AppError, /already exists/);
+    await rejects(createUser(ahmed, { email: "zz.x@demo.pheppl.test", username: "", fullName: "No Way", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" }), ForbiddenError);
   });
 
   test("change role: effective permissions update; sessions are revoked", async () => {
@@ -438,7 +438,7 @@ describe("User management + roles", () => {
 
   test("password reset token is single-use and sets a new bcrypt hash", async () => {
     const roles = (await sysQuery(`select id from "proj-dashboard-roles" where code = 'viewer'`)).rows;
-    const r = await createUser(admin, { email: "zz.reset@demo.rvcc.test", username: "", fullName: "ZZ Test User", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" });
+    const r = await createUser(admin, { email: "zz.reset@demo.pheppl.test", username: "", fullName: "ZZ Test User", department: "", jobTitle: "", phone: "", roleId: roles[0].id, password: "" });
     createdUsers.push(r.id);
     const { token } = await createResetToken(r.id);
     await resetPasswordWithToken(token, "NewPassw0rd!x1");

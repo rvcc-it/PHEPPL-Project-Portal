@@ -94,11 +94,11 @@ class S3Storage implements StorageAdapter {
 }
 
 declare global {
-  var __rvccStorage: StorageAdapter | undefined;
+  var __phepplStorage: StorageAdapter | undefined;
 }
 export function getStorage(): StorageAdapter {
-  if (!globalThis.__rvccStorage) {
-    globalThis.__rvccStorage = process.env.STORAGE_DRIVER === "s3" ? new S3Storage() : new LocalStorage();
+  if (!globalThis.__phepplStorage) {
+    globalThis.__phepplStorage = process.env.STORAGE_DRIVER === "s3" ? new S3Storage() : new LocalStorage();
   }
-  return globalThis.__rvccStorage;
+  return globalThis.__phepplStorage;
 }

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- RVCC Projects Portal - complete database setup for Supabase (migrations 0001 to 0007 in one file).
+-- PHEPPL Projects Portal - complete database setup for Supabase (migrations 0001 to 0007 in one file).
 -- Paste ALL of this into the Supabase SQL editor and press Run ONCE, on an empty project.
 -- It is one transaction: if anything fails, nothing is created and you can fix it and run again.
 -- Afterwards run, in this order:  docs/PROJECTS-INSERT.sql (steps 1-2), docs/PROJECTS-UPDATE-CLIENTS.sql.
@@ -11,7 +11,7 @@ create table if not exists "proj-dashboard-migrations" (name text primary key, a
 
 -- ------------------------------ 0001_schema.sql ------------------------------
 -- =====================================================================
--- 0001_schema.sql  -  Core schema for the RVCC Projects & Documents Portal
+-- 0001_schema.sql  -  Core schema for the PHEPPL Projects & Documents Portal
 -- PostgreSQL 14+ (tested on 18). UUID primary keys, FKs, indexes,
 -- created_at / updated_at / created_by / updated_by audit columns.
 -- =====================================================================

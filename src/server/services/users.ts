@@ -125,7 +125,7 @@ export async function createUser(actor: SessionUser, raw: unknown): Promise<Crea
   });
   const mail = await sendMail(
     i.email,
-    "Your RVCC Portal account",
+    "Your PHEPPL Portal account",
     `Hello ${i.fullName},\n\nAn account was created for you.\nSign in at ${process.env.APP_URL || "http://localhost:3000"}/login with this e-mail address.\n` +
       (tempPassword ? `Temporary password: ${tempPassword}\n` : "Use the password provided by your administrator.\n") +
       `You will be asked to choose a new password at first sign-in.`,
@@ -206,7 +206,7 @@ export async function adminResetPassword(actor: SessionUser, id: string) {
   if (!u) throw new NotFoundError();
   if (!u.is_active) throw new ConflictError("Activate the account before sending a password reset.");
   const { url } = await createResetToken(id);
-  const mail = await sendMail(u.email, "Reset your RVCC Portal password", `Hello ${u.full_name},\n\nAn administrator requested a password reset for your account. Use this one-time link (valid 1 hour):\n\n${url}\n`);
+  const mail = await sendMail(u.email, "Reset your PHEPPL Portal password", `Hello ${u.full_name},\n\nAn administrator requested a password reset for your account. Use this one-time link (valid 1 hour):\n\n${url}\n`);
   await withUser(actor.id, (db) =>
     logActivity(db, actor, { action: "user.password_reset_request", entityType: "user", entityId: id, summary: `Password reset link issued for ${u.full_name}` }),
   );

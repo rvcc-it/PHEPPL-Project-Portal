@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0001_schema.sql  -  Core schema for the RVCC Projects & Documents Portal
+-- 0001_schema.sql  -  Core schema for the PHEPPL Projects & Documents Portal
 -- PostgreSQL 14+ (tested on 18). UUID primary keys, FKs, indexes,
 -- created_at / updated_at / created_by / updated_by audit columns.
 -- =====================================================================

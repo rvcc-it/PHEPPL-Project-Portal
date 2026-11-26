@@ -6,7 +6,7 @@ import path from "node:path";
 
 const port = Number(process.env.PGPORT || 54329);
 const dataDir = path.resolve(process.cwd(), process.env.PGDATA_DIR || ".pgdata");
-const dbName = process.env.PGDATABASE || "rvcc_portal";
+const dbName = process.env.PGDATABASE || "pheppl_portal";
 const fresh = !fs.existsSync(path.join(dataDir, "PG_VERSION"));
 
 const pg = new EmbeddedPostgres({

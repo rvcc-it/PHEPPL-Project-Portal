@@ -7,14 +7,14 @@ The app is a standard Next.js server + PostgreSQL + a private file store. Pick o
 1. **PostgreSQL 14+ (UTF-8)**. Create a database and a login role that owns it:
    ```sql
    CREATE ROLE portal LOGIN PASSWORD '…strong…';
-   CREATE DATABASE rvcc_portal OWNER portal ENCODING 'UTF8' TEMPLATE template0;
+   CREATE DATABASE pheppl_portal OWNER portal ENCODING 'UTF8' TEMPLATE template0;
    ```
    The migration `GRANT`s the internal `app_authenticated` role to this owner; at run-time every request switches to that non-owner role so RLS is enforced. (The portal's login role therefore must **not** be a PostgreSQL superuser with `BYPASSRLS` concerns — it does not matter for RLS because `SET LOCAL ROLE` is used, but least privilege is still better.)
 2. **Configure** – copy `.env.example` to `.env.production` / process env:
-   * `DATABASE_URL=postgresql://portal:…@127.0.0.1:5432/rvcc_portal`
+   * `DATABASE_URL=postgresql://portal:…@127.0.0.1:5432/pheppl_portal`
    * `APP_URL=https://portal.example.com`
    * `SESSION_COOKIE_SECURE=true` (HTTPS is mandatory in production)
-   * `STORAGE_DRIVER=local`, `STORAGE_LOCAL_DIR=/var/lib/rvcc-portal/files` (outside the repo/webroot, owned by the app user, **backed up**)
+   * `STORAGE_DRIVER=local`, `STORAGE_LOCAL_DIR=/var/lib/pheppl-portal/files` (outside the repo/webroot, owned by the app user, **backed up**)
    * `SMTP_*` for password-reset e-mail, `CRON_SECRET=<long random>`
 3. **Build & migrate**
    ```bash

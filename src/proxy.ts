@@ -7,7 +7,7 @@ const PUBLIC = ["/login", "/forgot-password", "/reset-password"];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const hasSession = req.cookies.has("rvcc_session");
+  const hasSession = req.cookies.has("pheppl_session");
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"));
   if (!hasSession && !isPublic) {
     const url = new URL("/login", req.url);

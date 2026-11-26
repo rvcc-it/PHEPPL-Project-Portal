@@ -20,7 +20,7 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rvcc-e2e-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pheppl-e2e-"));
 function makePdf(name, text) {
   const d = new jsPDF();
   d.setFontSize(20);
@@ -58,7 +58,7 @@ async function newSession(email, password = PW) {
 const shot = async (page, n) => SHOTS && page.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: true });
 const toast = (page, text) => page.locator("[data-sonner-toast]", { hasText: text }).first().waitFor({ timeout: 15000 });
 
-await db.query(`delete from "proj-dashboard-users" where email like 'zz.e2e.%@demo.rvcc.test'`);
+await db.query(`delete from "proj-dashboard-users" where email like 'zz.e2e.%@demo.pheppl.test'`);
 await db.query(`delete from "proj-dashboard-projects" where name like 'ZZ E2E Project %'`);
 const uniq = Date.now().toString(36).toUpperCase();
 const NAME = `ZZ E2E Project ${uniq}`;
@@ -66,9 +66,9 @@ let projectId, projectCode, docId, newUserId, tempPassword;
 const cleanup = { projects: [], users: [], keys: [] };
 
 console.log(`\nE2E against ${BASE}\n`);
-const admin = await newSession("admin@demo.rvcc.test");
+const admin = await newSession("admin@demo.pheppl.test");
 const page = admin.page;
-const ahmed = (await q(`select id from "proj-dashboard-users" where email = 'ahmed.pm@demo.rvcc.test'`))[0].id;
+const ahmed = (await q(`select id from "proj-dashboard-users" where email = 'ahmed.pm@demo.pheppl.test'`))[0].id;
 
 await step("Login: protected routes redirect to /login when signed out", async () => {
   const anon = await browser.newContext();
@@ -84,7 +84,7 @@ await step("Login: wrong password is rejected, right password lands on the dashb
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
-  await p.fill("#identifier", "admin@demo.rvcc.test");
+  await p.fill("#identifier", "admin@demo.pheppl.test");
   await p.fill("#password", "definitely-wrong");
   await p.click("button[type=submit]");
   await p.getByText("Invalid credentials").waitFor();
@@ -150,7 +150,7 @@ await step("EDIT project -> changes persist after refresh", async () => {
 });
 
 await step("ASSIGN project manager (change) persists + team member add/remove", async () => {
-  const sara = (await q(`select id from "proj-dashboard-users" where email = 'sara.pm@demo.rvcc.test'`))[0].id;
+  const sara = (await q(`select id from "proj-dashboard-users" where email = 'sara.pm@demo.pheppl.test'`))[0].id;
   await page.goto(`${BASE}/projects/${projectId}/edit`);
   await page.selectOption("#projectManagerId", sara);
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -159,7 +159,7 @@ await step("ASSIGN project manager (change) persists + team member add/remove", 
   // team tab: add engineer
   await page.goto(`${BASE}/projects/${projectId}?tab=team`);
   await page.getByRole("button", { name: "Add member" }).first().click();
-  const yousef = (await q(`select id from "proj-dashboard-users" where email = 'yousef.eng@demo.rvcc.test'`))[0].id;
+  const yousef = (await q(`select id from "proj-dashboard-users" where email = 'yousef.eng@demo.pheppl.test'`))[0].id;
   await page.selectOption("#userId", yousef);
   await page.getByRole("button", { name: "Add member" }).last().click();
   await toast(page, "Member added");
@@ -271,7 +271,7 @@ await step("DOWNLOAD is authenticated, permission-checked, returns the exact PDF
 });
 
 await step("UNAUTHORIZED: a user outside the project cannot preview, download or upload (server rejects)", async () => {
-  const layla = await newSession("layla.eng@demo.rvcc.test");
+  const layla = await newSession("layla.eng@demo.pheppl.test");
   assert.equal((await layla.ctx.request.get(`${BASE}/api/documents/${docId}/file`)).status(), 404);
   assert.equal((await layla.ctx.request.get(`${BASE}/api/documents/${docId}/file?download=1`)).status(), 404);
   const catId = (await q(`select id from "proj-dashboard-document-categories" limit 1`))[0].id;
@@ -368,7 +368,7 @@ await step("CATEGORY CRUD: create, edit, deactivate, delete (blocked while refer
 });
 
 await step("USER CRUD: create user (temp password), forced password change, role-based UI, role change takes effect", async () => {
-  const email = `zz.e2e.${uniq.toLowerCase()}@demo.rvcc.test`;
+  const email = `zz.e2e.${uniq.toLowerCase()}@demo.pheppl.test`;
   await page.goto(BASE + "/users");
   await page.getByRole("button", { name: "Add user" }).click();
   await page.fill("#fullName", "ZZ E2E User");
@@ -477,7 +477,7 @@ await step("GLOBAL SEARCH returns authorised results; saved filter set can be sa
 });
 
 await step("NOTIFICATIONS: events create notifications; mark read / delete work", async () => {
-  const ahmedCtx = await newSession("ahmed.pm@demo.rvcc.test");
+  const ahmedCtx = await newSession("ahmed.pm@demo.pheppl.test");
   await ahmedCtx.page.goto(BASE + "/notifications");
   await ahmedCtx.page.getByText("Notifications").first().waitFor();
   const n0 = (await q(`select count(*)::int n from "proj-dashboard-notifications" where user_id = $1 and is_read = false`, [ahmed]))[0].n;
@@ -533,7 +533,7 @@ await step("SESSION: logout invalidates the session; data persists after logout/
   await page.waitForURL(/\/login/);
   const r = await admin.ctx.request.get(BASE + "/projects", { maxRedirects: 0 });
   assert.equal(r.status(), 307);
-  const again = await newSession("admin@demo.rvcc.test");
+  const again = await newSession("admin@demo.pheppl.test");
   await again.page.goto(`${BASE}/projects?archived=include&q=${encodeURIComponent("Al Nakheel")}`);
   await again.page.getByText("Al Nakheel Residential Towers").first().waitFor();
   await again.ctx.close();

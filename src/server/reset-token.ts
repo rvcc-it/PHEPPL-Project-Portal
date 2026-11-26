@@ -28,7 +28,7 @@ export async function requestPasswordReset(email: string) {
   const { url } = await createResetToken(rows[0].id);
   await sendMail(
     email,
-    "Reset your RVCC Portal password",
+    "Reset your PHEPPL Portal password",
     `Hello ${rows[0].full_name},\n\nUse the link below to choose a new password. It is valid for 1 hour and can be used once.\n\n${url}\n\nIf you did not request this, you can ignore this e-mail.`,
   );
 }

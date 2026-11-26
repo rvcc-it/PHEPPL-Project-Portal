@@ -16,7 +16,7 @@ page.on("console", (m) => m.type() === "error" && errors.push("console: " + m.te
 
 await page.goto(BASE + "/login");
 await page.screenshot({ path: `${out}/01-login.png` });
-await page.fill("#identifier", "admin@demo.rvcc.test");
+await page.fill("#identifier", "admin@demo.pheppl.test");
 await page.fill("#password", "Demo@12345");
 await page.click("button[type=submit]");
 await page.waitForURL(BASE + "/");

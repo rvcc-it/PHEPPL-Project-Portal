@@ -25,7 +25,7 @@ with ins as (
     from ins join new_users n on lower(n.email) = ins.email
 ), c as (
   insert into "proj-dashboard-user-credentials" (user_id, password_hash, must_change_password)
-  select ins.id, extensions.crypt('Welcome#Rvcc-2026', extensions.gen_salt('bf', 12)), true from ins
+  select ins.id, extensions.crypt('Welcome#Pheppl-2026', extensions.gen_salt('bf', 12)), true from ins
 )
 select email, 'created' as result from ins;
 

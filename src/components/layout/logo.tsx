@@ -11,7 +11,7 @@ export function Logo({ className, withText = true, textClassName }: { className?
       </svg>
       {withText && (
         <div className={cn("leading-tight", textClassName)}>
-          <div className="text-[15px] font-semibold tracking-tight">RVCC</div>
+          <div className="text-[15px] font-semibold tracking-tight">PHEPPL</div>
           <div className="text-[11px] opacity-70">Projects Portal</div>
         </div>
       )}

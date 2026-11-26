@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- RVCC Projects Portal - SQL for entering and changing REAL data.
+-- PHEPPL Projects Portal - SQL for entering and changing REAL data.
 -- Run in the Supabase SQL editor (or psql) as the database owner (the "postgres" user).
 -- Table names contain hyphens, so they must always be "double quoted".
 -- Run each block separately; replace the sample values (between quotes) with your own.

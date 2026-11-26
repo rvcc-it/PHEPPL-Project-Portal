@@ -12,15 +12,15 @@ export async function userByEmail(email: string): Promise<SessionUser> {
 }
 
 export const EMAIL = {
-  admin: "admin@demo.rvcc.test",
-  mgmt: "management@demo.rvcc.test",
-  ahmed: "ahmed.pm@demo.rvcc.test",
-  sara: "sara.pm@demo.rvcc.test",
-  omar: "omar.pm@demo.rvcc.test",
-  yousef: "yousef.eng@demo.rvcc.test",
-  layla: "layla.eng@demo.rvcc.test",
-  imran: "imran.eng@demo.rvcc.test",
-  viewer: "viewer@demo.rvcc.test",
+  admin: "admin@demo.pheppl.test",
+  mgmt: "management@demo.pheppl.test",
+  ahmed: "ahmed.pm@demo.pheppl.test",
+  sara: "sara.pm@demo.pheppl.test",
+  omar: "omar.pm@demo.pheppl.test",
+  yousef: "yousef.eng@demo.pheppl.test",
+  layla: "layla.eng@demo.pheppl.test",
+  imran: "imran.eng@demo.pheppl.test",
+  viewer: "viewer@demo.pheppl.test",
 };
 
 export function minimalPdf(label = "test"): Buffer {

@@ -9,7 +9,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "RVCC Projects Portal", template: "%s · RVCC Projects Portal" },
+  title: { default: "PHEPPL Projects Portal", template: "%s · PHEPPL Projects Portal" },
   description: "Project management and document portal for construction & contracting.",
 };
 

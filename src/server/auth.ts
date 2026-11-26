@@ -10,7 +10,7 @@ import { loadSessionUser, type SessionUser } from "@/server/session-user";
 
 export type { SessionUser };
 
-export const SESSION_COOKIE = "rvcc_session";
+export const SESSION_COOKIE = "pheppl_session";
 
 async function clientMeta() {
   const h = await headers();

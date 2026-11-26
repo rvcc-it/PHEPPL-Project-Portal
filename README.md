@@ -1,4 +1,4 @@
-# RVCC Projects & Documents Portal
+# PHEPPL Projects & Documents Portal
 
 Project-management dashboard and private PDF document portal for a construction & contracting company.
 Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · PostgreSQL · Recharts · React Hook Form + Zod · react-pdf.

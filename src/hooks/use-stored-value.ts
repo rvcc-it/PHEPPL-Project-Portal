@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
 
-const EVENT = "rvcc:stored-value";
+const EVENT = "pheppl:stored-value";
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);

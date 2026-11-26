@@ -27,7 +27,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             })}
           </ul>
         </div>
-        <p className="relative text-xs text-sidebar-foreground/60">© {new Date().getFullYear()} RVCC. Authorised users only.</p>
+        <p className="relative text-xs text-sidebar-foreground/60">© {new Date().getFullYear()} PHEPPL. Authorised users only.</p>
       </aside>
       <main className="flex items-center justify-center bg-background px-5 py-10">
         <div className="w-full max-w-sm">

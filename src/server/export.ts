@@ -31,7 +31,7 @@ export function toCsv(r: ReportResult): Buffer {
 
 export async function toXlsx(r: ReportResult): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "RVCC Projects Portal";
+  wb.creator = "PHEPPL Projects Portal";
   wb.created = new Date();
   const ws = wb.addWorksheet(r.title.slice(0, 30));
   ws.addRow([r.title]).font = { bold: true, size: 14 };
