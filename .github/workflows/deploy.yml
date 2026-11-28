@@ -1,0 +1,56 @@
+name: Deploy
+
+# Runs only when you start it by hand (Actions tab -> Deploy -> Run workflow).
+# Switch the trigger to `workflow_run` of CI on main once a host is chosen and this is proven.
+on:
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Apply pending DB migrations first (only if the migrations table on the target DB is correct)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production   # add required reviewers under Settings -> Environments for an approval gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+
+      - name: Apply DB migrations
+        if: ${{ inputs.run_migrations }}
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres.xcsvduitjuurpgfdrfme:Rvcc%402027%40Rvcc@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
+          DATABASE_SSL: "true"
+
+      - name: Build
+        run: npm run build
+        env:
+          DATABASE_URL: postgresql://postgres.xcsvduitjuurpgfdrfme:Rvcc%402027%40Rvcc@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
+          DATABASE_SSL: "true"
+          APP_URL: https://phepplprojectportal.vercel.app/
+
+      # ---- Deploy step: pick ONE once the hosting target is decided ----
+      # Vercel:
+      #   - run: npx vercel deploy --prod --token ${{ secrets.VERCEL_TOKEN }}
+      # Own server over SSH (needs SSH_HOST, SSH_USER, SSH_KEY secrets):
+      #   - run: |
+      #       ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} 'cd /srv/pheppl && git pull && npm ci && npm run build && pm2 restart pheppl'
+      - name: Deploy target not configured yet
+        run: echo "Build and checks passed. Add a deploy step above once the host is chosen."
