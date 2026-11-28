@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ImagePlus, Loader2, Save, X } from "lucide-react";
+import { ImagePlus, Loader2, Save, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,7 +116,7 @@ export function ProjectForm({
         </Field>
       </Section>
 
-      <Section title="Team" description={edit ? "Manage team members from the project's Team tab." : "Assign the project manager and initial team members."}>
+      <Section title="Team" description={edit ? "Assign the project manager and manage the project team." : "Assign the project manager and initial team members."}>
         <Field label="Project manager" htmlFor="projectManagerId" error={errors.projectManagerId?.message} hint={canAssignManager ? undefined : "Only users with the assign-manager permission can change this."}>
           {canAssignManager ? (
             <NativeSelect id="projectManagerId" {...register("projectManagerId")}>
@@ -127,6 +127,11 @@ export function ProjectForm({
             <Input value={project?.managerName ?? "Unassigned"} readOnly disabled />
           )}
         </Field>
+        {edit && (
+          <Field label="Team members" htmlFor="manageTeam" hint="Add or remove members and set what each one can do (edit, upload, delete, manage team).">
+            <Link id="manageTeam" href={`/projects/${project!.id}?tab=team`}><Button type="button" variant="outline" className="h-10"><Users /> Manage team members</Button></Link>
+          </Field>
+        )}
         {!edit && (
           <Field label="Initial team members" htmlFor="memberIds" error={errors.memberIds?.message as string | undefined}>
             <Controller

@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/page-header";
 import { FilterPanel } from "@/components/dashboard/filter-panel";
 import { ProjectsTable } from "@/components/projects/projects-table";
@@ -27,8 +24,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Projects"
-        description="Create, review and manage every project you have access to."
-        actions={hasPerm(user, PERMS.projectCreate) && <Link href="/projects/new"><Button><Plus /> New project</Button></Link>}
+        description="Every project you have access to. New projects are created automatically from Marketing & Tender when a record is marked Won."
       />
       <FilterPanel options={options} saved={saved} canSave={hasPerm(user, PERMS.filterSave)} scope="projects" showArchive />
       <ProjectsTable items={table.items} total={table.total} page={table.page} pageSize={table.pageSize} canDelete={hasPerm(user, PERMS.projectDelete)} withActions storageKey="projects-page-cols" />

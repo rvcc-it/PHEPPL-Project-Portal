@@ -47,6 +47,11 @@ function constraintMessage(c?: string) {
     uq_users_email: "A user with this e-mail already exists.",
     uq_users_username: "This username is already taken.",
     uq_doc_categories_name: "A category with this name already exists.",
+    uq_projects_tender: "A project has already been created from this marketing / tender record.",
+    uq_staff_emp_no: "An employee with this number already exists. Please try saving again.",
+    uq_staff_email: "An employee with this e-mail already exists.",
+    uq_assets_asset_no: "An asset with this number already exists. Please try saving again.",
+    uq_tenders_code: "A tender with this code already exists. Please try saving again.",
     uq_saved_filters_name: "You already have a saved filter with this name.",
   };
   return c ? map[c] : undefined;

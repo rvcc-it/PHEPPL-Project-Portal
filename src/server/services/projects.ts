@@ -172,18 +172,39 @@ export async function createProject(user: SessionUser, raw: unknown) {
   const input = parseInput(raw);
   if (input.projectManagerId) assertPerm(user, PERMS.projectAssignManager, "You are not allowed to assign a project manager.");
   if (input.contractValue) assertPerm(user, PERMS.projectEditContractValue, "You are not allowed to set the contract value.");
-  const n = normalise(input);
+  return withUser(user.id, (db) => insertProject(db, user, input, null));
+}
 
-  return withUser(user.id, async (db) => {
+/**
+ * Projects are created from Marketing & Tender: when a record is marked Won, this builds the project inside the
+ * same transaction. The project keeps the tender's code, so one reference follows the job from lead to delivery.
+ */
+export async function createProjectFromTender(
+  db: Db, user: SessionUser,
+  t: { id: string; code: string; name: string; clientName: string; location: string; category: string; startDate: string; remarks: string },
+) {
+  assertPerm(user, PERMS.projectCreate, "Marking a record as Won creates a project, which needs the 'Create projects' permission.");
+  const input = parseInput({
+    code: t.code, name: t.name, clientName: t.clientName, mainContractor: "", consultant: "", location: t.location, description: "",
+    category: t.category, projectManagerId: "", memberIds: [], startDate: t.startDate, expectedCompletion: "", actualCompletion: "",
+    status: "planning", progress: 0, contractValue: "", remarks: t.remarks,
+  });
+  return insertProject(db, user, input, t.id);
+}
+
+/** Inserts the project, its manager / team, audit entry and notifications inside an open transaction. */
+async function insertProject(db: Db, user: SessionUser, input: ProjectInput, tenderId: string | null) {
+  {
+    const n = normalise(input);
     const memberIds = input.memberIds.filter((m) => m !== input.projectManagerId);
     await assertActiveUsers(db, [...memberIds, ...(input.projectManagerId ? [input.projectManagerId] : [])]);
     const code = input.code || (await nextProjectCode(db));
     const ins = await db.query(
       `insert into "proj-dashboard-projects" (code, name, client_name, main_contractor, consultant, location, description, category, project_manager_id, status,
-                             progress, start_date, expected_completion, actual_completion, remarks, created_by, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16) returning id, code`,
+                             progress, start_date, expected_completion, actual_completion, remarks, created_by, updated_by, tender_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17) returning id, code`,
       [code, n.name, n.client_name, n.main_contractor, n.consultant, n.location, n.description, n.category, nul(input.projectManagerId),
-       n.status, n.progress, n.start_date, n.expected_completion, n.actual_completion, n.remarks, user.id],
+       n.status, n.progress, n.start_date, n.expected_completion, n.actual_completion, n.remarks, user.id, tenderId],
     );
     const { id } = ins.rows[0];
     if (input.contractValue)
@@ -196,7 +217,7 @@ export async function createProject(user: SessionUser, raw: unknown) {
       );
     await logActivity(db, user, {
       action: "project.create", entityType: "project", entityId: id, projectId: id,
-      summary: `Created project ${code} – ${n.name}`, next: { code, ...n, projectManagerId: input.projectManagerId || null },
+      summary: `Created project ${code} – ${n.name}${tenderId ? " (from Marketing & Tender)" : ""}`, next: { code, ...n, projectManagerId: input.projectManagerId || null },
     });
     const link = `/projects/${id}`;
     await notifyUsers(db, user, await companyAudience(db), { type: "project.created", title: "New project created", body: `${code} – ${n.name}`, link, projectId: id });
@@ -204,7 +225,7 @@ export async function createProject(user: SessionUser, raw: unknown) {
       type: "project.assigned", title: "You were assigned to a project", body: `${code} – ${n.name}`, link, projectId: id,
     });
     return { id: id as string, code: ins.rows[0].code as string };
-  });
+  }
 }
 
 export async function updateProject(user: SessionUser, id: string, raw: unknown) {

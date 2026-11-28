@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- PHEPPL Projects Portal - complete database setup for Supabase (migrations 0001 to 0007 in one file).
+-- PHEPPL Projects Portal - complete database setup for Supabase (migrations 0001 to 0010 in one file).
 -- Paste ALL of this into the Supabase SQL editor and press Run ONCE, on an empty project.
 -- It is one transaction: if anything fails, nothing is created and you can fix it and run again.
 -- Afterwards run, in this order:  docs/PROJECTS-INSERT.sql (steps 1-2), docs/PROJECTS-UPDATE-CLIENTS.sql.
@@ -790,5 +790,176 @@ begin
 end $$;
 
 insert into "proj-dashboard-migrations"(name) values ('0007_project_categories.sql');
+
+-- 0008_marketing_tenders.sql  -  Marketing & Tender register
+
+-- Marketing & Tender register: one row per lead / tender, with an auto-generated code (PHEPPL-26-001).
+-- Access is controlled by two new permissions: tender.view (read) and tender.manage (create / edit / delete).
+
+insert into "proj-dashboard-permissions" (code, name, description, group_name) values
+ ('tender.view',   'View marketing & tenders',   'Open the Marketing & Tender page (read only)',        'Marketing'),
+ ('tender.manage', 'Manage marketing & tenders', 'Create, edit and delete marketing / tender records', 'Marketing')
+on conflict (code) do nothing;
+
+-- super_admin is hard-wired to everything; management gets read access by default (change it in Users & Access > Roles)
+insert into "proj-dashboard-role-permissions" (role_id, permission_id)
+select r.id, p.id from "proj-dashboard-roles" r join "proj-dashboard-permissions" p on p.code = 'tender.view'
+where r.code = 'management'
+on conflict do nothing;
+
+create table "proj-dashboard-tenders" (
+  id               uuid primary key default gen_random_uuid(),
+  code             text not null check (code ~ '^PHEPPL-[0-9]{2}-[0-9]{3,}$'),
+  name             text not null check (length(trim(name)) > 0),
+  location         text,
+  client_name      text,
+  source_person    text,
+  work_type        text not null check (work_type in ('civil_pmc','design','design_fab_erection','fab_erection','other')),
+  work_type_other  text,
+  start_date       date,
+  meetings_count   smallint not null default 0 check (meetings_count between 0 and 20),
+  meeting_dates    jsonb not null default '[]'::jsonb check (jsonb_typeof(meeting_dates) = 'array'),
+  finalised_date   date,
+  status           text not null default 'new_lead'
+                   check (status in ('new_lead','in_discussion','proposal_submitted','negotiation','won','lost','on_hold')),
+  remarks          text,
+  action_needed    text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  created_by       uuid references "proj-dashboard-users"(id) on delete set null,
+  updated_by       uuid references "proj-dashboard-users"(id) on delete set null,
+  constraint chk_tender_other check (work_type <> 'other' or length(trim(coalesce(work_type_other, ''))) > 0)
+);
+create unique index uq_tenders_code on "proj-dashboard-tenders"(code);
+create index idx_tenders_status on "proj-dashboard-tenders"(status);
+
+create trigger trg_updated_proj_dashboard_tenders before update on "proj-dashboard-tenders"
+  for each row execute function set_updated_at();
+
+alter table "proj-dashboard-tenders" enable row level security;
+create policy tenders_select on "proj-dashboard-tenders" for select to app_authenticated
+  using (app_has_perm('tender.view') or app_has_perm('tender.manage'));
+create policy tenders_insert on "proj-dashboard-tenders" for insert to app_authenticated with check (app_has_perm('tender.manage'));
+create policy tenders_update on "proj-dashboard-tenders" for update to app_authenticated using (app_has_perm('tender.manage')) with check (app_has_perm('tender.manage'));
+create policy tenders_delete on "proj-dashboard-tenders" for delete to app_authenticated using (app_has_perm('tender.manage'));
+grant select, insert, update, delete on "proj-dashboard-tenders" to app_authenticated;
+
+-- Supabase: keep the REST roles away from the new table too (no-op on plain PostgreSQL)
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') and exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on table "proj-dashboard-tenders" from anon, authenticated;
+  end if;
+end $$;
+
+insert into "proj-dashboard-migrations"(name) values ('0008_marketing_tenders.sql');
+
+-- 0009_tender_requirement_cost_hr.sql  -  client requirement, expected cost, HR permission
+
+-- Marketing & Tender: "client requirement" (after type of work) and "expected project cost" (last column).
+-- HR section: new permission hr.view (Staff Data, Vehicles, Assets pages).
+
+alter table "proj-dashboard-tenders"
+  add column client_requirement       text not null default 'design'
+      check (client_requirement in ('design','drawing','quotation_boq','other')),
+  add column client_requirement_other text,
+  add column expected_cost            numeric(15,2) check (expected_cost is null or expected_cost >= 0),
+  add constraint chk_tender_requirement_other
+      check (client_requirement <> 'other' or length(trim(coalesce(client_requirement_other, ''))) > 0);
+
+insert into "proj-dashboard-permissions" (code, name, description, group_name) values
+ ('hr.view', 'View HR section', 'Open the HR pages (Staff Data, Vehicles, Assets)', 'HR')
+on conflict (code) do nothing;
+
+insert into "proj-dashboard-migrations"(name) values ('0009_tender_requirement_cost_hr.sql');
+
+-- 0010_hr_staff_assets_project_link.sql  -  HR staff & assets, department permissions, project <- tender link
+
+-- HR registers (Staff Data, Assets), department pages permissions, and the link from a project back to the
+-- marketing / tender record it was created from.
+
+-- ---------- permissions -------------------------------------------------
+insert into "proj-dashboard-permissions" (code, name, description, group_name) values
+ ('hr.manage',       'Manage HR records',    'Add, edit and delete staff and asset records',          'HR'),
+ ('design.view',     'View Design Department',     'Open the Design Department pages',                'Departments'),
+ ('production.view', 'View Production Department', 'Open the Production Department pages',           'Departments')
+on conflict (code) do nothing;
+
+-- ---------- staff -------------------------------------------------------
+create table "proj-dashboard-staff" (
+  id            uuid primary key default gen_random_uuid(),
+  emp_no        text not null check (emp_no ~ '^EMP-[0-9]{3,}$'),
+  full_name     text not null check (length(trim(full_name)) > 0),
+  email         text,
+  phone         text,
+  department    text,
+  job_title     text,
+  joining_date  date,
+  date_of_birth date,
+  status        text not null default 'active' check (status in ('active','on_leave','resigned')),
+  remarks       text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  created_by    uuid references "proj-dashboard-users"(id) on delete set null,
+  updated_by    uuid references "proj-dashboard-users"(id) on delete set null,
+  constraint chk_staff_dates check (joining_date is null or date_of_birth is null or joining_date > date_of_birth)
+);
+create unique index uq_staff_emp_no on "proj-dashboard-staff"(emp_no);
+create unique index uq_staff_email on "proj-dashboard-staff"(lower(email)) where email is not null;
+create trigger trg_updated_proj_dashboard_staff before update on "proj-dashboard-staff"
+  for each row execute function set_updated_at();
+
+-- ---------- assets (vehicles, IT, furniture, equipment …) ---------------
+create table "proj-dashboard-assets" (
+  id             uuid primary key default gen_random_uuid(),
+  asset_no       text not null check (asset_no ~ '^AST-[0-9]{3,}$'),
+  category       text not null check (category in ('vehicle','it','furniture','equipment','other')),
+  category_other text,
+  name           text not null check (length(trim(name)) > 0),
+  identifier     text,                                            -- plate number / serial number
+  assigned_to    uuid references "proj-dashboard-staff"(id) on delete set null,
+  assigned_date  date,
+  status         text not null default 'available' check (status in ('in_use','available','maintenance','retired')),
+  remarks        text,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  created_by     uuid references "proj-dashboard-users"(id) on delete set null,
+  updated_by     uuid references "proj-dashboard-users"(id) on delete set null,
+  constraint chk_asset_other check (category <> 'other' or length(trim(coalesce(category_other, ''))) > 0)
+);
+create unique index uq_assets_asset_no on "proj-dashboard-assets"(asset_no);
+create index idx_assets_assigned_to on "proj-dashboard-assets"(assigned_to);
+create trigger trg_updated_proj_dashboard_assets before update on "proj-dashboard-assets"
+  for each row execute function set_updated_at();
+
+-- ---------- project <- tender link --------------------------------------
+alter table "proj-dashboard-projects" add column tender_id uuid references "proj-dashboard-tenders"(id) on delete set null;
+create unique index uq_projects_tender on "proj-dashboard-projects"(tender_id) where tender_id is not null;
+
+-- ---------- row level security ------------------------------------------
+alter table "proj-dashboard-staff"  enable row level security;
+alter table "proj-dashboard-assets" enable row level security;
+
+create policy staff_select on "proj-dashboard-staff" for select to app_authenticated using (app_has_perm('hr.view') or app_has_perm('hr.manage'));
+create policy staff_insert on "proj-dashboard-staff" for insert to app_authenticated with check (app_has_perm('hr.manage'));
+create policy staff_update on "proj-dashboard-staff" for update to app_authenticated using (app_has_perm('hr.manage')) with check (app_has_perm('hr.manage'));
+create policy staff_delete on "proj-dashboard-staff" for delete to app_authenticated using (app_has_perm('hr.manage'));
+
+create policy assets_select on "proj-dashboard-assets" for select to app_authenticated using (app_has_perm('hr.view') or app_has_perm('hr.manage'));
+create policy assets_insert on "proj-dashboard-assets" for insert to app_authenticated with check (app_has_perm('hr.manage'));
+create policy assets_update on "proj-dashboard-assets" for update to app_authenticated using (app_has_perm('hr.manage')) with check (app_has_perm('hr.manage'));
+create policy assets_delete on "proj-dashboard-assets" for delete to app_authenticated using (app_has_perm('hr.manage'));
+
+grant select, insert, update, delete on "proj-dashboard-staff", "proj-dashboard-assets" to app_authenticated;
+
+-- Supabase: keep the REST roles away from the new tables too (no-op on plain PostgreSQL)
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') and exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on table "proj-dashboard-staff", "proj-dashboard-assets" from anon, authenticated;
+  end if;
+end $$;
+
+insert into "proj-dashboard-migrations"(name) values ('0010_hr_staff_assets_project_link.sql');
 
 commit;

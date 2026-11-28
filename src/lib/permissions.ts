@@ -24,6 +24,12 @@ export const PERMS = {
   reportView: "report.view",
   reportExport: "report.export",
   filterSave: "filter.save",
+  tenderView: "tender.view",
+  tenderManage: "tender.manage",
+  hrView: "hr.view",
+  hrManage: "hr.manage",
+  designView: "design.view",
+  productionView: "production.view",
 } as const;
 export type PermissionCode = (typeof PERMS)[keyof typeof PERMS];
 

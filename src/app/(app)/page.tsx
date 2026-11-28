@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FilterPanel } from "@/components/dashboard/filter-panel";
@@ -37,7 +36,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Overview"
         description={`Welcome back, ${user.fullName.split(" ")[0]}. Here is the current state of ${hasPerm(user, PERMS.projectViewAll) ? "all company projects" : "your projects"}.`}
-        actions={hasPerm(user, PERMS.projectCreate) && <Link href="/projects/new"><Button><Plus /> New project</Button></Link>}
       />
       <FilterPanel options={options} saved={saved} canSave={hasPerm(user, PERMS.filterSave)} scope="dashboard" />
       <KpiCards k={data.kpis} filters={filters} />
