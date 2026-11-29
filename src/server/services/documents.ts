@@ -37,7 +37,7 @@ export async function listDocuments(user: SessionUser, f: DocFilters = {}) {
   const dir = f.dir === "asc" ? "asc" : "desc";
   const params: unknown[] = [];
   const add = (v: unknown) => (params.push(v), "$" + params.length);
-  const w = ["p.deleted_at is null"];
+  const w = ["p.deleted_at is null", "p.tender_id is not null"];
   w.push(f.trash ? "d.deleted_at is not null and app_can_delete_doc(d.project_id)" : "d.deleted_at is null");
   if (f.q) {
     const t = add("%" + esc(f.q) + "%");
@@ -392,7 +392,7 @@ export async function listProjectOptions(user: SessionUser) {
   return withUser(user.id, async (db) =>
     (await db.query(
       `select p.id, p.code, p.name, app_can_upload(p.id) as can_upload from "proj-dashboard-projects" p
-        where p.deleted_at is null and p.is_archived = false order by p.code`,
+        where p.deleted_at is null and p.tender_id is not null and p.is_archived = false order by p.code`,
     )).rows.map((x) => ({ id: x.id as string, code: x.code as string, name: x.name as string, canUpload: x.can_upload as boolean })),
   );
 }

@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type OverviewStat = { label: string; value: string | number; hint?: string; icon: LucideIcon; tone?: "default" | "good" | "warn" };
-export type OverviewBreakdown = { title: string; rows: { label: string; value: number; badge?: string }[] };
+export type OverviewBreakdown = { title: string; rows: { label: string; value: number; badge?: string; text?: string }[] };
 export type OverviewRecent = { title: string; href: string; empty: string; items: { href: string; title: string; sub: string; badge?: { label: string; className: string } }[] };
 export type OverviewLink = { href: string; label: string; description: string; icon: LucideIcon };
 
@@ -38,7 +38,7 @@ export function ModuleOverview({ stats, breakdowns, recent, links }: { stats: Ov
                   <li key={r.label}>
                     <div className="mb-1 flex items-center justify-between text-sm">
                       <span className={cn("truncate", r.badge && `rounded-full px-2 py-0.5 text-xs font-medium ${r.badge}`)}>{r.label}</span>
-                      <span className="font-medium tabular-nums">{r.value}</span>
+                      <span className="font-medium tabular-nums">{r.text ?? r.value}</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/70" style={{ width: `${(r.value / max) * 100}%` }} /></div>
                   </li>

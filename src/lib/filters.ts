@@ -87,7 +87,8 @@ const escLike = (s: string) => s.replace(/[\\%_]/g, (m) => "\\" + m);
  */
 export function buildProjectWhere(f: ProjectFilters, startIdx = 1) {
   const params: unknown[] = [];
-  const w: string[] = ["p.deleted_at is null"];
+  // only projects that came from a Won Marketing & Tender record are shown anywhere in the portal
+  const w: string[] = ["p.deleted_at is null", "p.tender_id is not null"];
   const add = (v: unknown) => {
     params.push(v);
     return "$" + (startIdx + params.length - 1);

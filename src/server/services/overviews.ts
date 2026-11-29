@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { ASSET_CATEGORIES, ASSET_STATUSES, STAFF_STATUSES } from "@/lib/hr-constants";
+import { TENDER_STATUSES, departmentOf, type TenderWorkType } from "@/lib/tender-constants";
 import type { SessionUser } from "@/server/session-user";
 
 export type Count = { key: string; n: number };
@@ -24,6 +25,43 @@ export async function getHrOverview(user: SessionUser) {
       assetTotal: assets.reduce((t, x) => t + x.n, 0), assets, categories: fill(ASSET_CATEGORIES, c), assigned,
       recentStaff: recentStaff.map((x) => ({ id: x.id as string, empNo: x.emp_no as string, name: x.full_name as string, department: x.department as string | null, joiningDate: x.joining_date as string | null })),
     };
+  });
+}
+
+/** Company-wide snapshot for the main dashboard; each block only appears for users allowed to see that module. */
+export async function getExecutiveSummary(user: SessionUser) {
+  const canTender = hasPerm(user, PERMS.tenderView) || hasPerm(user, PERMS.tenderManage);
+  const canHr = hasPerm(user, PERMS.hrView) || hasPerm(user, PERMS.hrManage);
+  if (!canTender && !canHr) return { tender: null, hr: null };
+  return withUser(user.id, async (db) => {
+    let tender = null;
+    if (canTender) {
+      const rows = (await db.query(
+        `select status, work_type, count(*)::int as n, coalesce(sum(expected_cost),0)::float8 as cost from "proj-dashboard-tenders" group by status, work_type`,
+      )).rows;
+      const sum = (f: (r: Row) => boolean, k: "n" | "cost") => rows.filter(f).reduce((a, r) => a + Number(r[k]), 0);
+      const won = (r: Row) => r.status === "won";
+      const open = (r: Row) => r.status !== "won" && r.status !== "lost";
+      const dept = (d: "design" | "production") => (r: Row) => open(r) && departmentOf(r.work_type as TenderWorkType) === d;
+      const wonN = sum(won, "n"), lostN = sum((r) => r.status === "lost", "n");
+      tender = {
+        total: sum(() => true, "n"), won: wonN, lost: lostN, open: sum(open, "n"),
+        awarded: sum(won, "cost"), pipeline: sum(open, "cost"), lostValue: sum((r) => r.status === "lost", "cost"),
+        winRate: wonN + lostN ? Math.round((wonN / (wonN + lostN)) * 100) : null,
+        stages: TENDER_STATUSES.map((s) => ({ status: s, n: sum((r) => r.status === s, "n"), value: sum((r) => r.status === s, "cost") })),
+        designOpen: sum(dept("design"), "n"), productionOpen: sum(dept("production"), "n"),
+      };
+    }
+    let hr = null;
+    if (canHr) {
+      const r = (await db.query(
+        `select (select count(*)::int from "proj-dashboard-staff" where status = 'active') as staff,
+                (select count(*)::int from "proj-dashboard-assets") as assets,
+                (select count(*)::int from "proj-dashboard-assets" where assigned_to is not null) as assigned`,
+      )).rows[0];
+      hr = { staff: r.staff as number, assets: r.assets as number, assigned: r.assigned as number };
+    }
+    return { tender, hr };
   });
 }
 

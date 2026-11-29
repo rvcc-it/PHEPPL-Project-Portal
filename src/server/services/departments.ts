@@ -167,6 +167,8 @@ export async function getFileForDownload(user: SessionUser, fileId: string) {
 export type StatusCount = { status: TenderStatus; n: number };
 export type Overview = {
   total: number; byStatus: StatusCount[]; totalCost: number; files: number;
+  /** expected project cost summed per status (same order as byStatus) */
+  valueByStatus: number[];
   recent: { id: string; code: string; name: string; status: TenderStatus; workType: TenderWorkType; workTypeOther: string | null; updatedAt: string }[];
 };
 
@@ -187,6 +189,7 @@ export async function getRecordOverview(user: SessionUser, dept?: Department): P
     return {
       total: s.reduce((a, x) => a + (x.n as number), 0),
       byStatus: TENDER_STATUSES.map((st) => ({ status: st, n: (s.find((x) => x.status === st)?.n as number | undefined) ?? 0 })),
+      valueByStatus: TENDER_STATUSES.map((st) => Number(s.find((x) => x.status === st)?.cost ?? 0)),
       totalCost: s.reduce((a, x) => a + Number(x.cost), 0), files,
       recent: recent.map((x) => ({ id: x.id, code: x.code, name: x.name, status: x.status, workType: x.work_type, workTypeOther: x.work_type_other, updatedAt: x.updated_at })),
     };

@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { changeDepartmentStatusAction } from "@/actions/departments";
 import { Paperclip, PencilRuler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,9 +19,20 @@ import type { DeptRecord } from "@/server/services/departments";
 
 const dash = (v?: string | null) => v || <span className="text-muted-foreground">—</span>;
 
-export function DepartmentTable({ items, total, page, pageSize, noun }: { items: DeptRecord[]; total: number; page: number; pageSize: number; noun: string }) {
+export function DepartmentTable({ items, total, page, pageSize, noun, canManage }: { items: DeptRecord[]; total: number; page: number; pageSize: number; noun: string; canManage: boolean }) {
   const { update, params } = useUrlState();
+  const router = useRouter();
   const [filesFor, setFilesFor] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+
+  async function changeStatus(id: string, status: string) {
+    setPending(id);
+    const r = await changeDepartmentStatusAction(id, status);
+    setPending(null);
+    if (!r.ok) return toast.error(r.error);
+    toast.success(r.data.projectCode ? `Status updated – project ${r.data.projectCode} created` : "Status updated");
+    router.refresh();
+  }
   const firstNo = (page - 1) * pageSize;
 
   return (
@@ -60,7 +74,19 @@ export function DepartmentTable({ items, total, page, pageSize, noun }: { items:
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.startDate)}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.finalisedDate)}</TableCell>
                   <TableCell>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[r.status]}`}>{TENDER_STATUS_LABEL[r.status]}</span>
+                    {canManage ? (
+                      <select
+                        aria-label={`Status of ${r.code}`}
+                        value={r.status}
+                        disabled={pending === r.id}
+                        onChange={(e) => void changeStatus(r.id, e.target.value)}
+                        className={`h-7 cursor-pointer rounded-full border-0 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${TENDER_STATUS_BADGE[r.status]}`}
+                      >
+                        {TENDER_STATUSES.map((s) => <option key={s} value={s} className="bg-background text-foreground">{TENDER_STATUS_LABEL[s]}</option>)}
+                      </select>
+                    ) : (
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[r.status]}`}>{TENDER_STATUS_LABEL[r.status]}</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Button variant="outline" size="sm" onClick={() => setFilesFor(r.id)} aria-label={`Files for ${r.code}`}>

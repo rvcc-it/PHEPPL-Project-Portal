@@ -4,7 +4,7 @@ import { ForbiddenNotice } from "@/components/common/forbidden-notice";
 import { ModuleOverview } from "@/components/common/module-overview";
 import { DepartmentTable } from "@/components/departments/department-table";
 import { requirePageUser } from "@/server/auth";
-import { canViewDepartment, getRecordOverview, listDepartment } from "@/server/services/departments";
+import { canManageDepartment, canViewDepartment, getRecordOverview, listDepartment } from "@/server/services/departments";
 import { listParams, str, type SP } from "@/lib/search-params";
 import { TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Department } from "@/lib/tender-constants";
 
@@ -62,7 +62,7 @@ export async function DepartmentListPage({ dept, searchParams }: { dept: Departm
   return (
     <>
       <PageHeader title={dept === "design" ? "Design Projects" : "Production Projects"} description={`${c.name}: ${c.scope}`} />
-      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} />
+      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} canManage={canManageDepartment(user, dept)} />
     </>
   );
 }

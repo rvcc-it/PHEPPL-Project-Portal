@@ -1,11 +1,12 @@
 import "server-only";
-import { withUser, type Db } from "@/lib/db";
+import { sys, withUser, type Db } from "@/lib/db";
 import { NotFoundError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
-import { TENDER_STATUSES, TENDER_WORK_TYPE_LABEL, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
+import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, departmentOf, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
 import { tenderSchema } from "@/lib/tender-schema";
 import { assertPerm, type SessionUser } from "@/server/session-user";
 import { diff, logActivity } from "@/server/activity";
+import { canManageDepartment } from "@/server/services/departments";
 import { createProjectFromTender } from "@/server/services/projects";
 
 export type Tender = {
@@ -185,6 +186,45 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
       });
     const project = await ensureProject(db, user, { id, code: cur.code }, i);
     return { id, projectCode: project?.code ?? null };
+  });
+}
+
+/**
+ * Status change by a Design / Production user. They may change nothing else on the record, so this runs as the trusted
+ * connection (RLS only lets tender.manage update tenders) after checking the department permission for this record.
+ */
+export async function changeTenderStatusForDepartment(user: SessionUser, id: string, status: string) {
+  if (!(TENDER_STATUSES as readonly string[]).includes(status)) throw new ValidationError("Choose a valid status.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new NotFoundError();
+  return sys(async (db) => {
+    {
+      const row = (await db.query(`${SELECT} where t.id = $1 for update of t`, [id])).rows[0];
+      if (!row) throw new NotFoundError();
+      const cur = map(row);
+      if (!canManageDepartment(user, departmentOf(cur.workType))) throw new ForbiddenError("You do not have permission to change the status of this record.");
+      let projectCode: string | null = null;
+      if (cur.status !== status) {
+        await db.query(`update "proj-dashboard-tenders" set status = $2, updated_by = $3 where id = $1`, [id, status, user.id]);
+        await logActivity(db, user, {
+          action: "tender.status_change", entityType: "tender", entityId: id,
+          summary: `Status of ${cur.code} – ${cur.name} changed from ${TENDER_STATUS_LABEL[cur.status]} to ${TENDER_STATUS_LABEL[status as TenderStatus]} (Design / Production)`,
+          previous: { status: cur.status }, next: { status },
+        });
+        const exists = (await db.query(`select 1 from "proj-dashboard-projects" where tender_id = $1`, [id])).rowCount > 0;
+        if (status === "won" && !exists) {
+          const category = cur.workType === "other" ? cur.workTypeOther : TENDER_WORK_TYPE_LABEL[cur.workType];
+          const p = await createProjectFromTender(db, user, {
+            id, code: cur.code, name: cur.name, clientName: cur.clientName ?? "", location: cur.location ?? "", category: category ?? "", startDate: cur.startDate ?? "", remarks: cur.remarks ?? "",
+          });
+          projectCode = p.code;
+          await logActivity(db, user, {
+            action: "tender.project_created", entityType: "tender", entityId: id, projectId: p.id,
+            summary: `Tender ${cur.code} marked Won – project ${p.code} created automatically`,
+          });
+        }
+      }
+      return { id, projectCode };
+    }
   });
 }
 

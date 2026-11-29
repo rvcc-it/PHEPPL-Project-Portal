@@ -70,7 +70,7 @@ export async function getFilterOptions(user: SessionUser): Promise<FilterOptions
   return withUser(user.id, async (db) => {
     const r = await db.query(
       `select p.name, p.code, p.location, p.client_name, p.category, pm.id as mid, pm.full_name as mname
-         from "proj-dashboard-projects" p left join "proj-dashboard-users" pm on pm.id = p.project_manager_id where p.deleted_at is null`,
+         from "proj-dashboard-projects" p left join "proj-dashboard-users" pm on pm.id = p.project_manager_id where p.deleted_at is null and p.tender_id is not null`,
     );
     const uniq = (k: string) => [...new Set(r.rows.map((x) => x[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
     const managers = new Map<string, string>();
