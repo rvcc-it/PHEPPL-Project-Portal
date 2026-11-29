@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { FolderKanban, Megaphone, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingLabel,
+  TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
 import type { Tender } from "@/server/services/tenders";
@@ -26,6 +26,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
   const { update, params } = useUrlState();
   const [deleting, setDeleting] = useState<Tender | null>(null);
   const firstNo = (page - 1) * pageSize;
+  // one date + quotation column pair per meeting, up to the most meetings any listed record has
+  const maxMeetings = items.reduce((m, t) => Math.max(m, t.meetingsCount), 0);
 
   return (
     <section className="rounded-xl border bg-card shadow-card">
@@ -60,6 +62,12 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <SortHead id="requirement" className="whitespace-nowrap">Client Requirement</SortHead>
                 <SortHead id="start" className="whitespace-nowrap">Start Date</SortHead>
                 <th className={plain}>Meetings</th>
+                {Array.from({ length: maxMeetings }, (_, k) => (
+                  <Fragment key={k}>
+                    <th className={plain}>{meetingDateHeading(k)}</th>
+                    <th className={plain}>{quotationHeading(k)}</th>
+                  </Fragment>
+                ))}
                 <SortHead id="finalised" className="whitespace-nowrap">Finalised Date</SortHead>
                 <SortHead id="status">Status</SortHead>
                 <th className={plain}>Remarks</th>
@@ -73,21 +81,23 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <TableRow key={t.id}>
                   <TableCell className="text-center text-xs tabular-nums text-muted-foreground">{firstNo + i + 1}</TableCell>
                   <TableCell className="font-mono text-xs whitespace-nowrap">{t.code}</TableCell>
-                  <TableCell className="min-w-48 font-medium">{t.name}{t.projectId && <Link href={`/projects/${t.projectId}`} className="ml-2 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-300">Project</Link>}</TableCell>
+                  <TableCell className="min-w-48 font-medium">{t.projectId || canManage ? (
+                    <Link href={t.projectId ? `/projects/${t.projectId}` : `/marketing/${t.id}/edit`} title={t.projectId ? "View project" : "Open record"} className="hover:text-primary hover:underline">{t.name}</Link>
+                  ) : t.name}
+                    {t.projectId && <span className="ml-2 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-300">Project</span>}</TableCell>
                   <TableCell className="whitespace-nowrap">{dash(t.location)}</TableCell>
                   <TableCell className="max-w-44 truncate text-muted-foreground" title={t.clientName ?? undefined}>{dash(t.clientName)}</TableCell>
                   <TableCell className="whitespace-nowrap">{dash(t.sourcePerson)}</TableCell>
                   <TableCell className="whitespace-nowrap">{t.workType === "other" ? `Others – ${t.workTypeOther ?? ""}` : TENDER_WORK_TYPE_LABEL[t.workType]}</TableCell>
                   <TableCell className="whitespace-nowrap">{t.clientRequirement === "other" ? `Others – ${t.clientRequirementOther ?? ""}` : TENDER_REQUIREMENT_LABEL[t.clientRequirement]}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.startDate)}</TableCell>
-                  <TableCell className="min-w-44 text-xs">
-                    <span className="font-medium tabular-nums">{t.meetingsCount}</span>
-                    {t.meetingsCount > 0 && (
-                      <ul className="mt-0.5 space-y-0.5 text-muted-foreground">
-                        {t.meetingDates.map((d, k) => <li key={k}>{meetingLabel(k)}: {formatDate(d)}</li>)}
-                      </ul>
-                    )}
-                  </TableCell>
+                  <TableCell className="text-center font-medium tabular-nums">{t.meetingsCount}</TableCell>
+                  {Array.from({ length: maxMeetings }, (_, k) => (
+                    <Fragment key={k}>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{k < t.meetingsCount ? formatDate(t.meetingDates[k]) : "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">{k < t.meetingsCount ? formatMoney(t.meetingAmounts[k] || null) : "—"}</TableCell>
+                    </Fragment>
+                  ))}
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.finalisedDate)}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[t.status]}`}>{TENDER_STATUS_LABEL[t.status]}</span></TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(t.remarks)}</TableCell>

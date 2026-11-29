@@ -31,11 +31,14 @@ export const TENDER_STATUS_BADGE: Record<TenderStatus, string> = {
 };
 
 export const MAX_TENDER_MEETINGS = 10;
+const ordinal = (i: number) => (i === 0 ? "1st" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`);
 export function meetingLabel(i: number) {
-  const n = i + 1;
-  const ord = n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
-  return i === 0 ? `${ord} meeting` : `${ord} meeting (follow-up)`;
+  return i === 0 ? `${ordinal(i)} meeting` : `${ordinal(i)} meeting (follow-up)`;
 }
+/** Short column headings for the list: "1st meeting date" / "1st quotation amt". */
+export const meetingDateHeading = (i: number) => `${ordinal(i)} Meeting Date`;
+export const quotationHeading = (i: number) => `${ordinal(i)} Quotation Amt`;
+export const quotationLabel = (i: number) => `${ordinal(i)} quotation amount (SAR)`;
 
 export const TENDER_REQUIREMENTS = ["design", "drawing", "quotation_boq", "other"] as const;
 export type TenderRequirement = (typeof TENDER_REQUIREMENTS)[number];
@@ -45,3 +48,15 @@ export const TENDER_REQUIREMENT_LABEL: Record<TenderRequirement, string> = {
   quotation_boq: "Quotation / BOQ",
   other: "Others",
 };
+
+// ---- Departments: which department handles a record is decided by its type of work (change it here only) ----
+export type Department = "design" | "production";
+export const DESIGN_WORK_TYPES: readonly TenderWorkType[] = ["design", "fab_erection", "design_fab_erection"];
+export const PRODUCTION_WORK_TYPES: readonly TenderWorkType[] = ["civil_pmc", "other"];
+export const departmentOf = (w: TenderWorkType): Department => (DESIGN_WORK_TYPES.includes(w) ? "design" : "production");
+export const DEPARTMENT_LABEL: Record<Department, string> = { design: "Design Department", production: "Production Department" };
+
+// ---- Files attached to a record ----
+export const MAX_TENDER_FILE_BYTES = 4 * 1024 * 1024; // 4 MB: stays under the request-size limit of most hosts (Vercel: 4.5 MB)
+export const TENDER_FILE_EXTENSIONS = ["pdf", "dwg", "dxf", "png", "jpg", "jpeg", "doc", "docx", "xls", "xlsx", "zip"] as const;
+export const TENDER_FILE_ACCEPT = TENDER_FILE_EXTENSIONS.map((e) => `.${e}`).join(",");

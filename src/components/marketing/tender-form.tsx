@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -14,7 +15,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { tenderSchema, type TenderInput } from "@/lib/tender-schema";
 import {
-  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, meetingLabel,
+  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, meetingLabel, quotationLabel,
 } from "@/lib/tender-constants";
 import { createTenderAction, updateTenderAction } from "@/actions/tenders";
 import type { Tender } from "@/server/services/tenders";
@@ -43,6 +44,7 @@ function defaultsFor(t?: Tender): TenderInput {
     startDate: t?.startDate ?? "",
     meetingsCount: count,
     meetingDates: Array.from({ length: count }, (_, i) => t?.meetingDates[i] ?? ""),
+    meetingAmounts: Array.from({ length: count }, (_, i) => (t?.meetingAmounts[i] ? String(Number(t.meetingAmounts[i])) : "")),
     finalisedDate: t?.finalisedDate ?? "",
     status: t?.status ?? "new_lead",
     remarks: t?.remarks ?? "",
@@ -127,7 +129,7 @@ export function TenderForm({ tender }: { tender?: Tender }) {
         </Field>
       </Section>
 
-      <Section title="Meetings & timeline" description="Set the number of meetings and a date field appears for each one.">
+      <Section title="Meetings & timeline" description="Set the number of meetings and a date and quotation amount appear for each one.">
         <Field label="Start date" htmlFor="startDate" error={errors.startDate?.message}>
           <Input id="startDate" type="date" className={ctl} {...register("startDate")} />
         </Field>
@@ -135,9 +137,14 @@ export function TenderForm({ tender }: { tender?: Tender }) {
           <Input id="meetingsCount" type="number" min={0} max={MAX_TENDER_MEETINGS} className={ctl} {...register("meetingsCount", { valueAsNumber: true })} aria-invalid={!!errors.meetingsCount} />
         </Field>
         {Array.from({ length: count }, (_, i) => (
-          <Field key={i} label={meetingLabel(i)} htmlFor={`meeting-${i}`} error={errors.meetingDates?.[i]?.message}>
-            <Input id={`meeting-${i}`} type="date" className={ctl} {...register(`meetingDates.${i}` as const)} />
-          </Field>
+          <Fragment key={i}>
+            <Field label={`${meetingLabel(i)} – date`} htmlFor={`meeting-${i}`} error={errors.meetingDates?.[i]?.message}>
+              <Input id={`meeting-${i}`} type="date" className={ctl} {...register(`meetingDates.${i}` as const)} />
+            </Field>
+            <Field label={quotationLabel(i)} htmlFor={`quotation-${i}`} error={errors.meetingAmounts?.[i]?.message}>
+              <Input id={`quotation-${i}`} className={ctl} inputMode="decimal" placeholder="0.00" {...register(`meetingAmounts.${i}` as const)} aria-invalid={!!errors.meetingAmounts?.[i]} />
+            </Field>
+          </Fragment>
         ))}
         <Field label="Finalised date" htmlFor="finalisedDate" error={errors.finalisedDate?.message}>
           <Input id="finalisedDate" type="date" className={ctl} {...register("finalisedDate")} />

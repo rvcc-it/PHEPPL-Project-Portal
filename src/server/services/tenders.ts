@@ -11,7 +11,7 @@ import { createProjectFromTender } from "@/server/services/projects";
 export type Tender = {
   id: string; code: string; name: string; location: string | null; clientName: string | null; sourcePerson: string | null;
   workType: TenderWorkType; workTypeOther: string | null; clientRequirement: TenderRequirement; clientRequirementOther: string | null;
-  startDate: string | null; meetingsCount: number; meetingDates: string[]; finalisedDate: string | null; status: TenderStatus;
+  startDate: string | null; meetingsCount: number; meetingDates: string[]; meetingAmounts: string[]; finalisedDate: string | null; status: TenderStatus;
   remarks: string | null; actionNeeded: string | null; expectedCost: string | null; updatedAt: string; projectId: string | null;
 };
 
@@ -32,9 +32,11 @@ function parse(raw: unknown) {
   const v = r.data;
   // keep exactly one date slot per meeting
   const dates = Array.from({ length: v.meetingsCount }, (_, i) => v.meetingDates[i] ?? "");
+  const amounts = Array.from({ length: v.meetingsCount }, (_, i) => v.meetingAmounts[i] ?? "");
   return {
     ...v,
     meetingDates: dates,
+    meetingAmounts: amounts,
     workTypeOther: v.workType === "other" ? v.workTypeOther : "",
     clientRequirementOther: v.clientRequirement === "other" ? v.clientRequirementOther : "",
   };
@@ -48,7 +50,8 @@ function map(x: Record<string, unknown>): Tender {
     sourcePerson: x.source_person as string | null, workType: x.work_type as TenderWorkType, workTypeOther: x.work_type_other as string | null,
     clientRequirement: x.client_requirement as TenderRequirement, clientRequirementOther: x.client_requirement_other as string | null,
     startDate: x.start_date as string | null, meetingsCount: x.meetings_count as number,
-    meetingDates: Array.isArray(x.meeting_dates) ? (x.meeting_dates as string[]) : [], finalisedDate: x.finalised_date as string | null,
+    meetingDates: Array.isArray(x.meeting_dates) ? (x.meeting_dates as string[]) : [],
+    meetingAmounts: Array.isArray(x.meeting_amounts) ? (x.meeting_amounts as string[]) : [], finalisedDate: x.finalised_date as string | null,
     status: x.status as TenderStatus, remarks: x.remarks as string | null, actionNeeded: x.action_needed as string | null,
     expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), updatedAt: x.updated_at as string,
     projectId: (x.project_id as string | null) ?? null,
@@ -60,7 +63,7 @@ function comparable(t: Tender) {
   return {
     name: t.name, location: t.location ?? "", clientName: t.clientName ?? "", sourcePerson: t.sourcePerson ?? "", workType: t.workType,
     workTypeOther: t.workTypeOther ?? "", clientRequirement: t.clientRequirement, clientRequirementOther: t.clientRequirementOther ?? "",
-    startDate: t.startDate ?? "", meetingsCount: t.meetingsCount, meetingDates: t.meetingDates.join(", "), finalisedDate: t.finalisedDate ?? "",
+    startDate: t.startDate ?? "", meetingsCount: t.meetingsCount, meetingDates: t.meetingDates.join(", "), meetingAmounts: t.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(", "), finalisedDate: t.finalisedDate ?? "",
     status: t.status, remarks: t.remarks ?? "", actionNeeded: t.actionNeeded ?? "", expectedCost: t.expectedCost === null ? "" : String(Number(t.expectedCost)),
   };
 }
@@ -68,7 +71,7 @@ function incoming(i: ReturnType<typeof parse>) {
   return {
     name: i.name, location: i.location, clientName: i.clientName, sourcePerson: i.sourcePerson, workType: i.workType, workTypeOther: i.workTypeOther,
     clientRequirement: i.clientRequirement, clientRequirementOther: i.clientRequirementOther, startDate: i.startDate, meetingsCount: i.meetingsCount,
-    meetingDates: i.meetingDates.join(", "), finalisedDate: i.finalisedDate, status: i.status, remarks: i.remarks, actionNeeded: i.actionNeeded,
+    meetingDates: i.meetingDates.join(", "), meetingAmounts: i.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(", "), finalisedDate: i.finalisedDate, status: i.status, remarks: i.remarks, actionNeeded: i.actionNeeded,
     expectedCost: i.expectedCost === "" ? "" : String(Number(i.expectedCost)),
   };
 }
@@ -145,10 +148,11 @@ export async function createTender(user: SessionUser, raw: unknown) {
     const code = await nextCode(db);
     const r = await db.query(
       `insert into "proj-dashboard-tenders" (code, name, location, client_name, source_person, work_type, work_type_other, client_requirement, client_requirement_other,
-                                             start_date, meetings_count, meeting_dates, finalised_date, status, remarks, action_needed, expected_cost, created_by, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$18) returning id`,
+                                             start_date, meetings_count, meeting_dates, finalised_date, status, remarks, action_needed, expected_cost, created_by, updated_by, meeting_amounts)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$18,$19::jsonb) returning id`,
       [code, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), i.clientRequirement, nul(i.clientRequirementOther),
-       nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id],
+       nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id,
+       JSON.stringify(i.meetingAmounts)],
     );
     const id = r.rows[0].id as string;
     await logActivity(db, user, { action: "tender.create", entityType: "tender", entityId: id, summary: `Created tender ${code} – ${i.name}`, next: incoming(i) });
@@ -167,9 +171,10 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
     const u = await db.query(
       `update "proj-dashboard-tenders" set name=$2, location=$3, client_name=$4, source_person=$5, work_type=$6, work_type_other=$7,
               client_requirement=$8, client_requirement_other=$9, start_date=$10, meetings_count=$11, meeting_dates=$12::jsonb, finalised_date=$13,
-              status=$14, remarks=$15, action_needed=$16, expected_cost=$17, updated_by=$18 where id=$1`,
+              status=$14, remarks=$15, action_needed=$16, expected_cost=$17, updated_by=$18, meeting_amounts=$19::jsonb where id=$1`,
       [id, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), i.clientRequirement, nul(i.clientRequirementOther),
-       nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id],
+       nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id,
+       JSON.stringify(i.meetingAmounts)],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
     const d = diff(comparable(cur), incoming(i));

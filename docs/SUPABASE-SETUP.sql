@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- PHEPPL Projects Portal - complete database setup for Supabase (migrations 0001 to 0010 in one file).
+-- PHEPPL Projects Portal - complete database setup for Supabase (migrations 0001 to 0012 in one file).
 -- Paste ALL of this into the Supabase SQL editor and press Run ONCE, on an empty project.
 -- It is one transaction: if anything fails, nothing is created and you can fix it and run again.
 -- Afterwards run, in this order:  docs/PROJECTS-INSERT.sql (steps 1-2), docs/PROJECTS-UPDATE-CLIENTS.sql.
@@ -961,5 +961,58 @@ begin
 end $$;
 
 insert into "proj-dashboard-migrations"(name) values ('0010_hr_staff_assets_project_link.sql');
+
+-- 0011: quotation amount per meeting
+alter table "proj-dashboard-tenders" add column if not exists meeting_amounts jsonb not null default '[]'::jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'chk_tender_meeting_amounts') then
+    alter table "proj-dashboard-tenders" add constraint chk_tender_meeting_amounts check (jsonb_typeof(meeting_amounts) = 'array');
+  end if;
+end $$;
+insert into "proj-dashboard-migrations"(name) values ('0011_tender_meeting_quotations.sql') on conflict do nothing;
+
+-- 0012: department files
+insert into "proj-dashboard-permissions" (code, name, description, group_name) values
+ ('design.manage',     'Manage Design Department',     'Upload and delete files on Design Department records',     'Departments'),
+ ('production.manage', 'Manage Production Department', 'Upload and delete files on Production Department records', 'Departments')
+on conflict (code) do nothing;
+
+create table if not exists "proj-dashboard-tender-files" (
+  id           uuid primary key default gen_random_uuid(),
+  tender_id    uuid not null references "proj-dashboard-tenders"(id) on delete cascade,
+  department   text not null check (department in ('design','production')),
+  file_name    text not null check (length(trim(file_name)) > 0),
+  content_type text not null default 'application/octet-stream',
+  file_size    bigint not null check (file_size > 0),
+  storage_key  text not null,
+  uploaded_by  uuid references "proj-dashboard-users"(id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+create unique index if not exists uq_tender_files_key on "proj-dashboard-tender-files"(storage_key);
+create index if not exists idx_tender_files_tender on "proj-dashboard-tender-files"(tender_id);
+alter table "proj-dashboard-tender-files" enable row level security;
+drop policy if exists tender_files_select on "proj-dashboard-tender-files";
+create policy tender_files_select on "proj-dashboard-tender-files" for select to app_authenticated
+  using (app_has_perm('tender.view') or app_has_perm('tender.manage')
+      or (department = 'design' and (app_has_perm('design.view') or app_has_perm('design.manage')))
+      or (department = 'production' and (app_has_perm('production.view') or app_has_perm('production.manage'))));
+drop policy if exists tender_files_insert on "proj-dashboard-tender-files";
+create policy tender_files_insert on "proj-dashboard-tender-files" for insert to app_authenticated
+  with check ((department = 'design' and app_has_perm('design.manage')) or (department = 'production' and app_has_perm('production.manage')));
+drop policy if exists tender_files_delete on "proj-dashboard-tender-files";
+create policy tender_files_delete on "proj-dashboard-tender-files" for delete to app_authenticated
+  using ((department = 'design' and app_has_perm('design.manage')) or (department = 'production' and app_has_perm('production.manage')));
+grant select, insert, delete on "proj-dashboard-tender-files" to app_authenticated;
+drop policy if exists tenders_select on "proj-dashboard-tenders";
+create policy tenders_select on "proj-dashboard-tenders" for select to app_authenticated
+  using (app_has_perm('tender.view') or app_has_perm('tender.manage')
+      or (work_type in ('design','fab_erection','design_fab_erection') and (app_has_perm('design.view') or app_has_perm('design.manage')))
+      or (work_type not in ('design','fab_erection','design_fab_erection') and (app_has_perm('production.view') or app_has_perm('production.manage'))));
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') and exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on table "proj-dashboard-tender-files" from anon, authenticated;
+  end if;
+end $$;
+insert into "proj-dashboard-migrations"(name) values ('0012_department_files.sql') on conflict do nothing;
 
 commit;

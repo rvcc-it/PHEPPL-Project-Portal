@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { PencilRuler } from "lucide-react";
-import { DepartmentPage } from "@/components/common/department-placeholder";
-import { PERMS } from "@/lib/permissions";
+import { DepartmentListPage } from "@/components/departments/department-pages";
+import type { SP } from "@/lib/search-params";
 
-export const metadata: Metadata = { title: "Design Department" };
+export const metadata: Metadata = { title: "Design Projects" };
 
-export default function DesignPage() {
-  return <DepartmentPage title="Design Department" description="Design work for won projects." icon={PencilRuler} perm={PERMS.designView} />;
+export default function DesignPage({ searchParams }: { searchParams: Promise<SP> }) {
+  return <DepartmentListPage dept="design" searchParams={searchParams} />;
 }

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Factory } from "lucide-react";
-import { DepartmentPage } from "@/components/common/department-placeholder";
-import { PERMS } from "@/lib/permissions";
+import { DepartmentListPage } from "@/components/departments/department-pages";
+import type { SP } from "@/lib/search-params";
 
-export const metadata: Metadata = { title: "Production Department" };
+export const metadata: Metadata = { title: "Production Projects" };
 
-export default function ProductionPage() {
-  return <DepartmentPage title="Production Department" description="Fabrication and production work for won projects." icon={Factory} perm={PERMS.productionView} />;
+export default function ProductionPage({ searchParams }: { searchParams: Promise<SP> }) {
+  return <DepartmentListPage dept="production" searchParams={searchParams} />;
 }

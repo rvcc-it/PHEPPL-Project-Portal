@@ -2,20 +2,49 @@ import { PERMS, hasPerm, type PermissionHolder } from "@/lib/permissions";
 
 export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "users" | "notifications" | "settings";
 export type NavChild = { href: string; label: string; icon: NavIcon };
-export type NavItem = { href: string; label: string; icon: NavIcon; show: boolean; children?: NavChild[] };
+/** `matches`: every path prefix that belongs to this group (defaults to `href`); used to keep the group open/highlighted. */
+export type NavItem = { href: string; label: string; icon: NavIcon; show: boolean; children?: NavChild[]; matches?: string[] };
 
 export function buildNav(user: PermissionHolder): NavItem[] {
   const all: NavItem[] = [
     { href: "/", label: "Overview", icon: "overview", show: true },
-    { href: "/marketing", label: "Marketing & Tender", icon: "marketing", show: hasPerm(user, PERMS.tenderView) || hasPerm(user, PERMS.tenderManage) },
-    { href: "/design", label: "Design Department", icon: "design", show: hasPerm(user, PERMS.designView) },
-    { href: "/production", label: "Production Department", icon: "production", show: hasPerm(user, PERMS.productionView) },
-    { href: "/projects", label: "Projects", icon: "projects", show: true },
-    { href: "/documents", label: "Project Documents", icon: "documents", show: true },
-    { href: "/reports", label: "Project Reports", icon: "reports", show: hasPerm(user, PERMS.reportView) },
     {
-      href: "/hr", label: "HR", icon: "hr", show: hasPerm(user, PERMS.hrView) || hasPerm(user, PERMS.hrManage),
+      href: "/marketing/overview", label: "Marketing & Tender", icon: "marketing", matches: ["/marketing"],
+      show: hasPerm(user, PERMS.tenderView) || hasPerm(user, PERMS.tenderManage),
       children: [
+        { href: "/marketing/overview", label: "Overview", icon: "overview" },
+        { href: "/marketing", label: "Marketing & Tender", icon: "marketing" },
+      ],
+    },
+    {
+      href: "/design/overview", label: "Design Department", icon: "design", matches: ["/design"],
+      show: hasPerm(user, PERMS.designView) || hasPerm(user, PERMS.designManage),
+      children: [
+        { href: "/design/overview", label: "Overview", icon: "overview" },
+        { href: "/design", label: "Design Projects", icon: "design" },
+      ],
+    },
+    {
+      href: "/production/overview", label: "Production Department", icon: "production", matches: ["/production"],
+      show: hasPerm(user, PERMS.productionView) || hasPerm(user, PERMS.productionManage),
+      children: [
+        { href: "/production/overview", label: "Overview", icon: "overview" },
+        { href: "/production", label: "Production Projects", icon: "production" },
+      ],
+    },
+    {
+      href: "/projects/overview", label: "Projects", icon: "projects", matches: ["/projects", "/documents", "/reports"], show: true,
+      children: [
+        { href: "/projects/overview", label: "Overview", icon: "overview" },
+        { href: "/projects", label: "Projects", icon: "projects" },
+        { href: "/documents", label: "Project Documents", icon: "documents" },
+        ...(hasPerm(user, PERMS.reportView) ? [{ href: "/reports", label: "Project Reports", icon: "reports" as const }] : []),
+      ],
+    },
+    {
+      href: "/hr/overview", label: "HR", icon: "hr", matches: ["/hr"], show: hasPerm(user, PERMS.hrView) || hasPerm(user, PERMS.hrManage),
+      children: [
+        { href: "/hr/overview", label: "Overview", icon: "overview" },
         { href: "/hr/staff", label: "Staff Data", icon: "staff" },
         { href: "/hr/assets", label: "Assets", icon: "assets" },
       ],
@@ -29,3 +58,10 @@ export function buildNav(user: PermissionHolder): NavItem[] {
 }
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
+
+/** The one child of a group that is current: the child with the longest matching path (so "/hr/staff" beats "/hr"). */
+export function activeChild(pathname: string, children: NavChild[]): string | null {
+  let best: string | null = null;
+  for (const c of children) if (isActive(pathname, c.href) && (!best || c.href.length > best.length)) best = c.href;
+  return best;
+}

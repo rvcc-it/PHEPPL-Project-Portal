@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { cn } from "@/lib/utils";
-import { isActive, type NavIcon, type NavItem } from "@/components/layout/nav";
+import { activeChild, isActive, type NavIcon, type NavItem } from "@/components/layout/nav";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const ICONS: Record<NavIcon, typeof Bell> = {
@@ -49,7 +49,8 @@ export function Sidebar({
       <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Main">
         {items.map((it) => {
           const Icon = ICONS[it.icon];
-          const groupActive = isActive(pathname, it.href);
+          const groupActive = (it.matches ?? [it.href]).some((m) => isActive(pathname, m));
+          const currentChild = it.children ? activeChild(pathname, it.children) : null;
 
           if (it.children?.length) {
             const open = toggled[it.href] ?? groupActive;
@@ -80,7 +81,7 @@ export function Sidebar({
                   <div id={`nav-group-${it.icon}`} className="mt-1 ml-[21px] space-y-0.5 border-l border-sidebar-border pl-2">
                     {it.children.map((c) => {
                       const CI = ICONS[c.icon];
-                      const active = isActive(pathname, c.href);
+                      const active = c.href === currentChild;
                       return (
                         <Link key={c.href} href={c.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={linkCls(active, false, true)}>
                           <CI className="size-4 shrink-0" />

@@ -17,6 +17,7 @@ export const tenderSchema = z
     startDate: dateStr,
     meetingsCount: z.number("Enter a number").int("Whole numbers only").min(0, "Cannot be negative").max(MAX_TENDER_MEETINGS, `Maximum ${MAX_TENDER_MEETINGS}`),
     meetingDates: z.array(dateStr).max(MAX_TENDER_MEETINGS),
+    meetingAmounts: z.array(z.string().trim().regex(/^(\d{1,13}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)")).max(MAX_TENDER_MEETINGS),
     finalisedDate: dateStr,
     status: z.enum(TENDER_STATUSES),
     remarks: z.string().trim().max(2000),

@@ -12,11 +12,12 @@ import { SearchInput } from "@/components/common/search-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { ProgressBar, StatusBadge } from "@/components/common/status-badge";
 import { ProjectRowActions } from "@/components/projects/row-actions";
-import { formatDate, timeAgo } from "@/lib/format";
+import { formatDate, formatMoney, timeAgo } from "@/lib/format";
+import { TENDER_REQUIREMENT_LABEL, type TenderRequirement } from "@/lib/tender-constants";
 import type { ProjectListItem } from "@/server/services/projects";
 
-type ColId = "code" | "name" | "client" | "location" | "manager" | "status" | "start" | "expected" | "progress" | "docs" | "updated";
-const COLS: { id: ColId; label: string; sort: string; locked?: boolean }[] = [
+type ColId = "code" | "name" | "client" | "location" | "manager" | "status" | "start" | "expected" | "progress" | "docs" | "updated" | "source" | "type" | "requirement" | "finalised" | "cost";
+const COLS: { id: ColId; label: string; sort: string; locked?: boolean; detail?: boolean }[] = [
   { id: "code", label: "Project Code", sort: "code" },
   { id: "name", label: "Project Name", sort: "name", locked: true },
   { id: "client", label: "Client", sort: "client" },
@@ -27,12 +28,17 @@ const COLS: { id: ColId; label: string; sort: string; locked?: boolean }[] = [
   { id: "expected", label: "Expected Completion", sort: "expected" },
   { id: "progress", label: "Progress", sort: "progress" },
   { id: "docs", label: "Documents", sort: "docs" },
+  { id: "source", label: "Project Source Person", sort: "source", detail: true },
+  { id: "type", label: "Type of Work", sort: "worktype", detail: true },
+  { id: "requirement", label: "Client Requirement", sort: "requirement", detail: true },
+  { id: "finalised", label: "Finalised Date", sort: "finalised", detail: true },
+  { id: "cost", label: "Exp. Project Cost", sort: "cost", detail: true },
   { id: "updated", label: "Last Updated", sort: "updated" },
 ];
 
 export function ProjectsTable({
-  items, total, page, pageSize, canDelete, withActions = false, storageKey = "projects-cols", toolbar,
-}: { items: ProjectListItem[]; total: number; page: number; pageSize: number; canDelete: boolean; withActions?: boolean; storageKey?: string; toolbar?: React.ReactNode }) {
+  items, total, page, pageSize, canDelete, withActions = false, storageKey = "projects-cols", toolbar, detailed = false,
+}: { items: ProjectListItem[]; total: number; page: number; pageSize: number; canDelete: boolean; withActions?: boolean; storageKey?: string; toolbar?: React.ReactNode; detailed?: boolean }) {
   const [raw, setRaw] = useStoredValue(storageKey);
   const hidden = useMemo<ColId[]>(() => {
     try {
@@ -42,6 +48,7 @@ export function ProjectsTable({
     }
   }, [raw]);
   const toggle = (id: ColId, on: boolean) => setRaw(JSON.stringify(on ? hidden.filter((h) => h !== id) : [...hidden, id]));
+  const cols = COLS.filter((c) => detailed || !c.detail);
   const show = (id: ColId) => !hidden.includes(id);
 
   return (
@@ -58,7 +65,7 @@ export function ProjectsTable({
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
               </DropdownMenuGroup>
-              {COLS.map((c) => (
+              {cols.map((c) => (
                 <DropdownMenuCheckboxItem key={c.id} checked={show(c.id)} disabled={c.locked} onCheckedChange={(v) => toggle(c.id, v)}>
                   {c.label}
                 </DropdownMenuCheckboxItem>
@@ -75,7 +82,7 @@ export function ProjectsTable({
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                {COLS.filter((c) => show(c.id)).map((c) => (
+                {cols.filter((c) => show(c.id)).map((c) => (
                   <SortHead key={c.id} id={c.sort} className="whitespace-nowrap">{c.label}</SortHead>
                 ))}
                 {withActions && <th className="w-10" aria-label="Actions" />}
@@ -97,6 +104,11 @@ export function ProjectsTable({
                   {show("expected") && <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.expectedCompletion)}</TableCell>}
                   {show("progress") && <TableCell className="min-w-36"><ProgressBar value={p.progress} /></TableCell>}
                   {show("docs") && <TableCell className="text-center tabular-nums">{p.docCount}</TableCell>}
+                  {detailed && show("source") && <TableCell className="whitespace-nowrap">{p.sourcePerson || <span className="text-muted-foreground">—</span>}</TableCell>}
+                  {detailed && show("type") && <TableCell className="whitespace-nowrap">{p.category}</TableCell>}
+                  {detailed && show("requirement") && <TableCell className="whitespace-nowrap">{p.clientRequirement ? (TENDER_REQUIREMENT_LABEL[p.clientRequirement as TenderRequirement] ?? p.clientRequirement) : <span className="text-muted-foreground">—</span>}</TableCell>}
+                  {detailed && show("finalised") && <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.finalisedDate)}</TableCell>}
+                  {detailed && show("cost") && <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(p.expectedCost)}</TableCell>}
                   {show("updated") && <TableCell className="whitespace-nowrap text-muted-foreground" title={formatDate(p.updatedAt)}>{timeAgo(p.updatedAt)}</TableCell>}
                   {withActions && (
                     <TableCell className="text-right">

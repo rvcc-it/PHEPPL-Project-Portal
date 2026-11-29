@@ -15,14 +15,18 @@ export type ProjectListItem = {
   id: string; code: string; name: string; clientName: string; location: string; category: string;
   status: string; progress: number; startDate: string | null; expectedCompletion: string | null; actualCompletion: string | null;
   updatedAt: string; isArchived: boolean; managerId: string | null; managerName: string | null; docCount: number; canEdit: boolean;
+  // details carried over from the Marketing & Tender record (empty when the project has none or the viewer cannot see it)
+  sourcePerson?: string | null; clientRequirement?: string | null; finalisedDate?: string | null; expectedCost?: string | null; meetingsCount?: number | null;
 };
 
 const SORTS: Record<string, string> = {
   code: "p.code", name: "p.name", client: "p.client_name", location: "p.location", manager: "pm.full_name", status: "p.status",
   start: "p.start_date", expected: "p.expected_completion", progress: "p.progress", docs: "doc_count", updated: "p.updated_at",
+  source: "t.source_person", worktype: "p.category", requirement: "t.client_requirement", finalised: "t.finalised_date", cost: "t.expected_cost", meetings: "t.meetings_count",
 };
 
-export type ListOptions = { sort?: string; dir?: "asc" | "desc"; page?: number; pageSize?: number };
+/** wonOnly: only projects that came from a Won Marketing & Tender record. */
+export type ListOptions = { sort?: string; dir?: "asc" | "desc"; page?: number; pageSize?: number; wonOnly?: boolean };
 
 export async function listProjects(user: SessionUser, f: ProjectFilters, o: ListOptions = {}) {
   const page = Math.max(1, o.page ?? 1);
@@ -36,9 +40,11 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
               p.actual_completion, p.updated_at, p.is_archived, pm.id as manager_id, pm.full_name as manager_name,
               (select count(*)::int from "proj-dashboard-documents" d where d.project_id = p.id and d.deleted_at is null) as doc_count,
               app_can_edit_project(p.id) as can_edit,
+              t.source_person, t.client_requirement, t.finalised_date, t.expected_cost, t.meetings_count,
               count(*) over()::int as total
          from "proj-dashboard-projects" p left join "proj-dashboard-users" pm on pm.id = p.project_manager_id
-        where ${where}
+         left join "proj-dashboard-tenders" t on t.id = p.tender_id
+        where ${where}${o.wonOnly ? " and p.tender_id is not null" : ""}
         order by ${sort} ${dir} nulls last, p.created_at desc
         limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
@@ -47,6 +53,8 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
       id: x.id, code: x.code, name: x.name, clientName: x.client_name, location: x.location, category: x.category, status: x.status,
       progress: x.progress, startDate: x.start_date, expectedCompletion: x.expected_completion, actualCompletion: x.actual_completion,
       updatedAt: x.updated_at, isArchived: x.is_archived, managerId: x.manager_id, managerName: x.manager_name, docCount: x.doc_count, canEdit: x.can_edit,
+      sourcePerson: x.source_person, clientRequirement: x.client_requirement, finalisedDate: x.finalised_date,
+      expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), meetingsCount: x.meetings_count,
     }));
     return { items, total: r.rows[0]?.total ?? 0, page, pageSize };
   });
