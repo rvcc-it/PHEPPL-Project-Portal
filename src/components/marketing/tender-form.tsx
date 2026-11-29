@@ -124,7 +124,7 @@ export function TenderForm({ tender }: { tender?: Tender }) {
             <Input id="clientRequirementOther" className={ctl} placeholder="Type the requirement" {...register("clientRequirementOther")} aria-invalid={!!errors.clientRequirementOther} />
           </Field>
         ) : <div className="hidden sm:block" />}
-        <Field label="Exp. project cost (SAR)" htmlFor="expectedCost" error={errors.expectedCost?.message} hint="Estimated value of the project.">
+        <Field label="Exp. project cost (INR)" htmlFor="expectedCost" error={errors.expectedCost?.message} hint="Estimated value of the project.">
           <Input id="expectedCost" className={ctl} inputMode="decimal" placeholder="0.00" {...register("expectedCost")} aria-invalid={!!errors.expectedCost} />
         </Field>
       </Section>

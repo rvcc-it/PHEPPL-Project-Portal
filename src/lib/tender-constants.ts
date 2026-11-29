@@ -38,7 +38,7 @@ export function meetingLabel(i: number) {
 /** Short column headings for the list: "1st meeting date" / "1st quotation amt". */
 export const meetingDateHeading = (i: number) => `${ordinal(i)} Meeting Date`;
 export const quotationHeading = (i: number) => `${ordinal(i)} Quotation Amt`;
-export const quotationLabel = (i: number) => `${ordinal(i)} quotation amount (SAR)`;
+export const quotationLabel = (i: number) => `${ordinal(i)} quotation amount (INR)`;
 
 export const TENDER_REQUIREMENTS = ["design", "drawing", "quotation_boq", "other"] as const;
 export type TenderRequirement = (typeof TENDER_REQUIREMENTS)[number];

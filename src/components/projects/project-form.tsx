@@ -175,7 +175,7 @@ export function ProjectForm({
           <Input id="progress" type="number" min={0} max={100} step={1} {...register("progress", { valueAsNumber: true })} aria-invalid={!!errors.progress} />
         </Field>
         {canViewContract && (
-          <Field label="Contract value (SAR)" htmlFor="contractValue" error={errors.contractValue?.message} hint={canEditContract ? "Restricted – visible only to authorised users." : "Read only."}>
+          <Field label="Contract value (INR)" htmlFor="contractValue" error={errors.contractValue?.message} hint={canEditContract ? "Restricted – visible only to authorised users." : "Read only."}>
             <Input id="contractValue" inputMode="decimal" placeholder="0.00" {...register("contractValue")} readOnly={!canEditContract} disabled={!canEditContract} />
           </Field>
         )}

@@ -27,9 +27,9 @@ export function formatBytes(n: number) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
-export function formatMoney(v: string | number | null | undefined, currency = "SAR") {
+export function formatMoney(v: string | number | null | undefined, currency = "INR") {
   if (v === null || v === undefined || v === "") return "—";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v));
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v));
 }
 export function initials(name: string) {
   return name

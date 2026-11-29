@@ -157,7 +157,7 @@ async function OverviewTab({ p, user, daysLeft, open, elapsedPct, canDownload }:
             <Info label="Start date">{formatDate(p.startDate)}</Info>
             <Info label="Expected completion">{formatDate(p.expectedCompletion)}</Info>
             <Info label="Actual completion">{formatDate(p.actualCompletion)}</Info>
-            {p.contractValueVisible && <Info label="Contract value">{formatMoney(p.contractValue, p.currency)}</Info>}
+            {p.contractValueVisible && <Info label="Contract value">{formatMoney(p.contractValue)}</Info>}
             <Info label="Created">{formatDateTime(p.createdAt)}{p.createdByName ? ` · ${p.createdByName}` : ""}</Info>
             <Info label="Last updated">{formatDateTime(p.updatedAt)}{p.updatedByName ? ` · ${p.updatedByName}` : ""}</Info>
           </dl>

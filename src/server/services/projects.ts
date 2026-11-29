@@ -115,7 +115,7 @@ export async function getProject(user: SessionUser, id: string): Promise<Project
       status: p.status, progress: p.progress, startDate: p.start_date, expectedCompletion: p.expected_completion,
       actualCompletion: p.actual_completion, remarks: p.remarks, hasCover: !!p.cover_key, isArchived: p.is_archived, archivedAt: p.archived_at,
       createdAt: p.created_at, updatedAt: p.updated_at, createdByName: p.created_by_name, updatedByName: p.updated_by_name,
-      contractValue: fin.rows[0]?.contract_value ?? null, currency: fin.rows[0]?.currency ?? "SAR",
+      contractValue: fin.rows[0]?.contract_value ?? null, currency: fin.rows[0]?.currency ?? "INR",
       contractValueVisible: hasPerm(user, PERMS.projectViewContractValue),
       caps: { edit: p.c_edit, upload: p.c_upload, deleteDocs: p.c_del, manageTeam: p.c_team },
       docCount: p.doc_count, memberCount: p.member_count,

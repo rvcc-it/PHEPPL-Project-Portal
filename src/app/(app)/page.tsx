@@ -5,8 +5,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FilterPanel } from "@/components/dashboard/filter-panel";
 import { KpiCards } from "@/components/dashboard/kpi-cards";
-import { ExecutiveSummary } from "@/components/dashboard/executive-summary";
-import { getExecutiveSummary } from "@/server/services/overviews";
 import { ActivityLine, ChartCard, DonutChart, HBarChart, UploadsBar } from "@/components/dashboard/charts";
 import { TimelineChart } from "@/components/dashboard/timeline";
 import { ProjectsTable } from "@/components/projects/projects-table";
@@ -26,8 +24,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const filters = parseFilters(new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v ? [[k, v]] : []))));
   const lp = listParams(sp, "updated");
 
-  const [summary, data, table, options, saved] = await Promise.all([
-    getExecutiveSummary(user),
+  const [data, table, options, saved] = await Promise.all([
     getDashboard(user, filters),
     listProjects(user, filters, lp),
     getFilterOptions(user),
@@ -40,8 +37,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         title="Overview"
         description={`Welcome back, ${user.fullName.split(" ")[0]}. Here is the current state of ${hasPerm(user, PERMS.projectViewAll) ? "all company projects" : "your projects"}.`}
       />
-      <ExecutiveSummary s={summary} />
-      <h2 className="mb-3 text-base font-semibold">Project portfolio</h2>
       <FilterPanel options={options} saved={saved} canSave={hasPerm(user, PERMS.filterSave)} scope="dashboard" />
       <KpiCards k={data.kpis} filters={filters} />
 
