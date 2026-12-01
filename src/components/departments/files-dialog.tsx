@@ -8,14 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { uploadWithProgress } from "@/lib/upload";
-import { MAX_TENDER_FILE_BYTES, TENDER_FILE_ACCEPT, TENDER_FILE_EXTENSIONS } from "@/lib/tender-constants";
+import { MAX_TENDER_FILE_BYTES, TENDER_FILE_ACCEPT, TENDER_FILE_EXTENSIONS, type Department } from "@/lib/tender-constants";
 import { deleteTenderFileAction, listTenderFilesAction } from "@/actions/departments";
 import type { DeptFile } from "@/server/services/departments";
 
 type Loaded = { code: string; name: string; canManage: boolean; files: DeptFile[] };
 
 /** Files attached to one record: list, download, upload and delete (upload/delete only with the department's manage permission). */
-export function FilesDialog({ tenderId, onClose }: { tenderId: string | null; onClose: () => void }) {
+export function FilesDialog({ tenderId, dept, onClose }: { tenderId: string | null; dept: Department; onClose: () => void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   // the result is tagged with the record it belongs to, so a stale result is never shown for another record
@@ -26,26 +26,27 @@ export function FilesDialog({ tenderId, onClose }: { tenderId: string | null; on
   const error = result && result.id === tenderId ? (result.error ?? null) : null;
 
   const load = useCallback(async (id: string) => {
-    const r = await listTenderFilesAction(id);
+    const r = await listTenderFilesAction(id, dept);
     setResult(r.ok ? { id, data: r.data as Loaded } : { id, error: r.error });
-  }, []);
+  }, [dept]);
 
   useEffect(() => {
     if (!tenderId) return;
     let live = true;
-    void listTenderFilesAction(tenderId).then((r) => {
+    void listTenderFilesAction(tenderId, dept).then((r) => {
       if (live) setResult(r.ok ? { id: tenderId, data: r.data as Loaded } : { id: tenderId, error: r.error });
     });
     return () => {
       live = false;
     };
-  }, [tenderId]);
+  }, [tenderId, dept]);
 
   async function upload(file: File | undefined) {
     if (!file || !tenderId) return;
     if (file.size > MAX_TENDER_FILE_BYTES) return toast.error(`"${file.name}" is larger than ${Math.round(MAX_TENDER_FILE_BYTES / 1024 / 1024)} MB.`);
     const fd = new FormData();
     fd.append("file", file);
+    fd.append("department", dept);
     setProgress(0);
     const r = await uploadWithProgress(`/api/tenders/${tenderId}/files`, fd, setProgress);
     setProgress(null);

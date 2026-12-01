@@ -49,12 +49,35 @@ export const TENDER_REQUIREMENT_LABEL: Record<TenderRequirement, string> = {
   other: "Others",
 };
 
-// ---- Departments: which department handles a record is decided by its type of work (change it here only) ----
+// ---- Departments: every record starts with Design; Marketing decides when it goes to Production ----
 export type Department = "design" | "production";
-export const DESIGN_WORK_TYPES: readonly TenderWorkType[] = ["design", "fab_erection", "design_fab_erection"];
-export const PRODUCTION_WORK_TYPES: readonly TenderWorkType[] = ["civil_pmc", "other"];
-export const departmentOf = (w: TenderWorkType): Department => (DESIGN_WORK_TYPES.includes(w) ? "design" : "production");
 export const DEPARTMENT_LABEL: Record<Department, string> = { design: "Design Department", production: "Production Department" };
+
+/** Who holds a record right now. */
+export const HOLDERS = ["marketing", "design", "production"] as const;
+export type Holder = (typeof HOLDERS)[number];
+export const HOLDER_LABEL: Record<Holder, string> = { marketing: "Marketing & Tender", design: "Design", production: "Production" };
+export const HOLDER_BADGE: Record<Holder, string> = {
+  marketing: "bg-blue-500/10 text-blue-600 dark:text-blue-300",
+  design: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-300",
+  production: "bg-orange-500/10 text-orange-600 dark:text-orange-300",
+};
+
+// ---- Approval stages: one per meeting (1st Design Approval, 2nd Design Approval, ...) ----
+export const STAGE_STATUSES = ["pending", "in_progress", "approved", "changes_requested"] as const;
+export type StageStatus = (typeof STAGE_STATUSES)[number];
+export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
+  pending: "Pending", in_progress: "In Progress", approved: "Approved", changes_requested: "Changes Requested",
+};
+export const STAGE_STATUS_BADGE: Record<StageStatus, string> = {
+  pending: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
+  in_progress: "bg-sky-500/10 text-sky-600 dark:text-sky-300",
+  approved: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  changes_requested: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
+};
+/** Number of approval stages of a record: one per meeting, and at least one (the initial review). */
+export const stageCount = (meetings: number) => Math.max(1, meetings);
+export const stageHeading = (dept: Department, i: number) => `${ordinal(i)} ${dept === "design" ? "Design" : "Production"} Approval`;
 
 // ---- Files attached to a record ----
 export const MAX_TENDER_FILE_BYTES = 4 * 1024 * 1024; // 4 MB: stays under the request-size limit of most hosts (Vercel: 4.5 MB)

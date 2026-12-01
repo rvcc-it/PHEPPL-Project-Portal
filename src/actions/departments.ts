@@ -1,17 +1,19 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { safe } from "@/server/safe-action";
-import { deleteFile, listFiles } from "@/server/services/departments";
-import { changeTenderStatusForDepartment } from "@/server/services/tenders";
+import { deleteFile, handoffRecord, listFiles, setStage } from "@/server/services/departments";
+import type { Department } from "@/lib/tender-constants";
 
 export async function deleteTenderFileAction(fileId: string) {
   return safe((u) => deleteFile(u, fileId));
 }
-export async function listTenderFilesAction(tenderId: string) {
-  return safe((u) => listFiles(u, tenderId));
+export async function listTenderFilesAction(tenderId: string, dept: Department) {
+  return safe((u) => listFiles(u, tenderId, dept === "production" ? "production" : "design"), { revalidate: false });
 }
-export async function changeDepartmentStatusAction(tenderId: string, status: string) {
-  const r = await safe((u) => changeTenderStatusForDepartment(u, tenderId, status));
-  if (r.ok) for (const p of ["/design", "/production", "/marketing", "/projects"]) revalidatePath(p);
-  return r;
+/** Design / Production: set the status and remarks of one approval stage (stage 1 = first meeting). */
+export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string) {
+  return safe((u) => setStage(u, tenderId, dept === "production" ? "production" : "design", stageNo, { status, remarks }));
+}
+/** Pass a record to another department (Marketing) or back to Marketing (Design / Production). */
+export async function handoffAction(tenderId: string, to: string) {
+  return safe((u) => handoffRecord(u, tenderId, to));
 }

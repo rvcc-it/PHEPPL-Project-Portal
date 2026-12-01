@@ -1,7 +1,9 @@
 "use client";
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Megaphone, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { FolderKanban, Megaphone, MoreHorizontal, Pencil, PencilRuler, Factory, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,9 +16,10 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
+  HOLDER_BADGE, HOLDER_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
+import { handoffAction } from "@/actions/departments";
 import type { Tender } from "@/server/services/tenders";
 
 const dash = (v?: string | null) => v || <span className="text-muted-foreground">—</span>;
@@ -24,6 +27,13 @@ const plain = "px-2 text-left text-xs font-medium whitespace-nowrap text-muted-f
 
 export function TendersTable({ items, total, page, pageSize, canManage }: { items: Tender[]; total: number; page: number; pageSize: number; canManage: boolean }) {
   const { update, params } = useUrlState();
+  const router = useRouter();
+  async function sendTo(t: Tender, to: "design" | "production") {
+    const r = await handoffAction(t.id, to);
+    if (!r.ok) return toast.error(r.error);
+    toast.success(`${t.code} sent to ${HOLDER_LABEL[to]}`);
+    router.refresh();
+  }
   const [deleting, setDeleting] = useState<Tender | null>(null);
   const firstNo = (page - 1) * pageSize;
   // one date + quotation column pair per meeting, up to the most meetings any listed record has
@@ -70,6 +80,7 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 ))}
                 <SortHead id="finalised" className="whitespace-nowrap">Finalised Date</SortHead>
                 <SortHead id="status">Status</SortHead>
+                <SortHead id="holder" className="whitespace-nowrap">Current Dept</SortHead>
                 <th className={plain}>Remarks</th>
                 <th className={plain}>Action Needed</th>
                 <SortHead id="cost" className="whitespace-nowrap">Exp. Project Cost</SortHead>
@@ -100,6 +111,7 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                   ))}
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.finalisedDate)}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[t.status]}`}>{TENDER_STATUS_LABEL[t.status]}</span></TableCell>
+                  <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${HOLDER_BADGE[t.currentDepartment]}`}>{HOLDER_LABEL[t.currentDepartment]}</span></TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(t.remarks)}</TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap">{dash(t.actionNeeded)}</TableCell>
                   <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(t.expectedCost)}</TableCell>
@@ -107,9 +119,11 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${t.code}`} />}><MoreHorizontal /></DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuContent align="end" className="w-52">
                           <DropdownMenuItem render={<Link href={`/marketing/${t.id}/edit`} />}><Pencil /> Edit</DropdownMenuItem>
                           {t.projectId && <DropdownMenuItem render={<Link href={`/projects/${t.projectId}`} />}><FolderKanban /> View project</DropdownMenuItem>}
+                          {t.currentDepartment !== "design" && <DropdownMenuItem onClick={() => void sendTo(t, "design")}><PencilRuler /> Send to Design</DropdownMenuItem>}
+                          {t.currentDepartment !== "production" && <DropdownMenuItem onClick={() => void sendTo(t, "production")}><Factory /> Send to Production</DropdownMenuItem>}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}><Trash2 /> Delete</DropdownMenuItem>
                         </DropdownMenuContent>

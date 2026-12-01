@@ -88,3 +88,13 @@ Filters are a single model (`src/lib/filters.ts`) serialised in the URL (shareab
 
 ## 7. Audit & notifications
 Every mutation writes `activity_logs` in the same transaction (user, action, project, document, previous/new values). Notifications are written for: project created, user assigned/removed, project updated, status changed, document uploaded, new revision. Audit rows are append-only (no UPDATE/DELETE policy or grant).
+
+## 8. Department workflow (migration 0013)
+`Marketing & Tender → Design → back to Marketing → (optionally) Production → back to Marketing`.
+
+* `tenders.current_department` (`marketing | design | production`) says who holds the record. Every new record starts with **Design**, whatever its type of work.
+* Each department keeps one **approval stage per meeting** (`proj-dashboard-tender-stages`: *1st Design Approval*, *2nd Design Approval* …, at least one before any meeting) with a status (Pending / In Progress / Approved / Changes Requested) and remarks. The department can only edit stages while it holds the record.
+* A department can return a record only after its latest stage is no longer Pending. Only Marketing can send a record to Design or Production (`sent_to_production_at` is what makes it visible to Production).
+* Adding or changing a **meeting** (count, date or quotation) in Marketing sends the record back to Design and notifies it.
+* Enforcement: RLS on the stages table, `app_tender_handoff()` (SECURITY DEFINER) is the only way to change the holder, and `tenders_select` limits Production to records sent to it. Every move and stage change is audit-logged and notifies the next department.
+* Tests: `tests/workflow.test.ts`.

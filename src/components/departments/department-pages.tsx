@@ -11,11 +11,11 @@ import { TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type 
 const COPY = {
   design: {
     name: "Design Department", base: "/design", icon: PencilRuler, noun: "design records",
-    scope: "Design, Fabrication & Erection, and Design + Fabrication & Erection work.",
+    scope: "every record from Marketing & Tender, approved stage by stage (one approval per meeting).",
   },
   production: {
     name: "Production Department", base: "/production", icon: Factory, noun: "production records",
-    scope: "Civil PMC and other types of work.",
+    scope: "records Marketing & Tender has sent to Production, approved stage by stage.",
   },
 } as const;
 
@@ -62,7 +62,7 @@ export async function DepartmentListPage({ dept, searchParams }: { dept: Departm
   return (
     <>
       <PageHeader title={dept === "design" ? "Design Projects" : "Production Projects"} description={`${c.name}: ${c.scope}`} />
-      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} canManage={canManageDepartment(user, dept)} />
+      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} canManage={canManageDepartment(user, dept)} dept={dept} />
     </>
   );
 }

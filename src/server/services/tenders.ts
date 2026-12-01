@@ -1,12 +1,11 @@
 import "server-only";
-import { sys, withUser, type Db } from "@/lib/db";
+import { withUser, type Db } from "@/lib/db";
 import { NotFoundError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
-import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, departmentOf, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
+import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Holder, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
 import { tenderSchema } from "@/lib/tender-schema";
 import { assertPerm, type SessionUser } from "@/server/session-user";
-import { diff, logActivity } from "@/server/activity";
-import { canManageDepartment } from "@/server/services/departments";
+import { diff, logActivity, notifyUsers, permissionAudience } from "@/server/activity";
 import { createProjectFromTender } from "@/server/services/projects";
 
 export type Tender = {
@@ -14,12 +13,14 @@ export type Tender = {
   workType: TenderWorkType; workTypeOther: string | null; clientRequirement: TenderRequirement; clientRequirementOther: string | null;
   startDate: string | null; meetingsCount: number; meetingDates: string[]; meetingAmounts: string[]; finalisedDate: string | null; status: TenderStatus;
   remarks: string | null; actionNeeded: string | null; expectedCost: string | null; updatedAt: string; projectId: string | null;
+  /** who holds the record now: marketing | design | production */
+  currentDepartment: Holder;
 };
 
 const SORTS: Record<string, string> = {
   code: "t.code", name: "t.name", client: "t.client_name", location: "t.location", source: "t.source_person", type: "t.work_type",
   requirement: "t.client_requirement", start: "t.start_date", finalised: "t.finalised_date", status: "t.status", cost: "t.expected_cost",
-  updated: "t.updated_at",
+  updated: "t.updated_at", holder: "t.current_department",
 };
 const SELECT = `select t.*, (select p.id from "proj-dashboard-projects" p where p.tender_id = t.id and p.deleted_at is null limit 1) as project_id from "proj-dashboard-tenders" t`;
 
@@ -56,6 +57,7 @@ function map(x: Record<string, unknown>): Tender {
     status: x.status as TenderStatus, remarks: x.remarks as string | null, actionNeeded: x.action_needed as string | null,
     expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), updatedAt: x.updated_at as string,
     projectId: (x.project_id as string | null) ?? null,
+    currentDepartment: x.current_department as Holder,
   };
 }
 
@@ -157,6 +159,9 @@ export async function createTender(user: SessionUser, raw: unknown) {
     );
     const id = r.rows[0].id as string;
     await logActivity(db, user, { action: "tender.create", entityType: "tender", entityId: id, summary: `Created tender ${code} – ${i.name}`, next: incoming(i) });
+    await notifyUsers(db, user, await permissionAudience(db, [PERMS.designManage, PERMS.designView]), {
+      type: "tender.workflow", title: "New record for Design", body: `${code} – ${i.name}`, link: "/design",
+    });
     const project = await ensureProject(db, user, { id, code }, i);
     return { id, code, projectCode: project?.code ?? null };
   });
@@ -169,15 +174,31 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
     const row = (await db.query(`${SELECT} where t.id = $1`, [id])).rows[0];
     if (!row) throw new NotFoundError();
     const cur = map(row);
+    // A new or changed meeting (date / quotation) sends the record back to Design for the next approval stage.
+    const meetingsChanged =
+      cur.meetingsCount !== i.meetingsCount ||
+      cur.meetingDates.join(",") !== i.meetingDates.join(",") ||
+      cur.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(",") !== i.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(",");
+    const reopen = meetingsChanged && i.meetingsCount > 0 && i.status !== "won" && i.status !== "lost" && cur.currentDepartment !== "design";
     const u = await db.query(
       `update "proj-dashboard-tenders" set name=$2, location=$3, client_name=$4, source_person=$5, work_type=$6, work_type_other=$7,
               client_requirement=$8, client_requirement_other=$9, start_date=$10, meetings_count=$11, meeting_dates=$12::jsonb, finalised_date=$13,
-              status=$14, remarks=$15, action_needed=$16, expected_cost=$17, updated_by=$18, meeting_amounts=$19::jsonb where id=$1`,
+              status=$14, remarks=$15, action_needed=$16, expected_cost=$17, updated_by=$18, meeting_amounts=$19::jsonb,
+              current_department = case when $20::boolean then 'design' else current_department end where id=$1`,
       [id, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), i.clientRequirement, nul(i.clientRequirementOther),
        nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id,
-       JSON.stringify(i.meetingAmounts)],
+       JSON.stringify(i.meetingAmounts), reopen],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
+    if (reopen) {
+      await logActivity(db, user, {
+        action: "tender.handoff", entityType: "tender", entityId: id, previous: { department: cur.currentDepartment }, next: { department: "design" },
+        summary: `${cur.code} – ${i.name} sent back to Design for approval ${i.meetingsCount} (meeting update)`,
+      });
+      await notifyUsers(db, user, await permissionAudience(db, [PERMS.designManage, PERMS.designView]), {
+        type: "tender.workflow", title: "Meeting update – Design approval needed", body: `${cur.code} – ${i.name} (meeting ${i.meetingsCount})`, link: "/design",
+      });
+    }
     const d = diff(comparable(cur), incoming(i));
     if (d.changed.length)
       await logActivity(db, user, {
@@ -186,45 +207,6 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
       });
     const project = await ensureProject(db, user, { id, code: cur.code }, i);
     return { id, projectCode: project?.code ?? null };
-  });
-}
-
-/**
- * Status change by a Design / Production user. They may change nothing else on the record, so this runs as the trusted
- * connection (RLS only lets tender.manage update tenders) after checking the department permission for this record.
- */
-export async function changeTenderStatusForDepartment(user: SessionUser, id: string, status: string) {
-  if (!(TENDER_STATUSES as readonly string[]).includes(status)) throw new ValidationError("Choose a valid status.");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new NotFoundError();
-  return sys(async (db) => {
-    {
-      const row = (await db.query(`${SELECT} where t.id = $1 for update of t`, [id])).rows[0];
-      if (!row) throw new NotFoundError();
-      const cur = map(row);
-      if (!canManageDepartment(user, departmentOf(cur.workType))) throw new ForbiddenError("You do not have permission to change the status of this record.");
-      let projectCode: string | null = null;
-      if (cur.status !== status) {
-        await db.query(`update "proj-dashboard-tenders" set status = $2, updated_by = $3 where id = $1`, [id, status, user.id]);
-        await logActivity(db, user, {
-          action: "tender.status_change", entityType: "tender", entityId: id,
-          summary: `Status of ${cur.code} – ${cur.name} changed from ${TENDER_STATUS_LABEL[cur.status]} to ${TENDER_STATUS_LABEL[status as TenderStatus]} (Design / Production)`,
-          previous: { status: cur.status }, next: { status },
-        });
-        const exists = (await db.query(`select 1 from "proj-dashboard-projects" where tender_id = $1`, [id])).rowCount > 0;
-        if (status === "won" && !exists) {
-          const category = cur.workType === "other" ? cur.workTypeOther : TENDER_WORK_TYPE_LABEL[cur.workType];
-          const p = await createProjectFromTender(db, user, {
-            id, code: cur.code, name: cur.name, clientName: cur.clientName ?? "", location: cur.location ?? "", category: category ?? "", startDate: cur.startDate ?? "", remarks: cur.remarks ?? "",
-          });
-          projectCode = p.code;
-          await logActivity(db, user, {
-            action: "tender.project_created", entityType: "tender", entityId: id, projectId: p.id,
-            summary: `Tender ${cur.code} marked Won – project ${p.code} created automatically`,
-          });
-        }
-      }
-      return { id, projectCode };
-    }
   });
 }
 

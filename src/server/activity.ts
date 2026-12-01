@@ -70,6 +70,21 @@ export async function companyAudience(db: Db): Promise<string[]> {
   return r.rows.map((x) => x.id);
 }
 
+/** Active users whose role holds at least one of the permission codes (Super Admins always qualify). */
+export async function permissionAudience(db: Db, codes: string[]): Promise<string[]> {
+  const r = await db.query<{ id: string }>(
+    `select distinct ur.user_id as id
+       from "proj-dashboard-user-roles" ur
+       join "proj-dashboard-users" u on u.id = ur.user_id and u.is_active
+       join "proj-dashboard-roles" r on r.id = ur.role_id
+       left join "proj-dashboard-role-permissions" rp on rp.role_id = r.id
+       left join "proj-dashboard-permissions" p on p.id = rp.permission_id
+      where r.code = 'super_admin' or p.code = any($1::text[])`,
+    [codes],
+  );
+  return r.rows.map((x) => x.id);
+}
+
 export function diff<T extends Record<string, unknown>>(before: T, after: Partial<T>) {
   const previous: Record<string, unknown> = {};
   const next: Record<string, unknown> = {};

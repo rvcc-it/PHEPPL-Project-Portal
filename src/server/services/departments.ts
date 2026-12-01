@@ -1,20 +1,28 @@
 import "server-only";
 import crypto from "node:crypto";
-import { withUser, type Db } from "@/lib/db";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { withUser, type Db, type Row } from "@/lib/db";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
 import {
-  DESIGN_WORK_TYPES, PRODUCTION_WORK_TYPES, MAX_TENDER_FILE_BYTES, TENDER_FILE_EXTENSIONS, TENDER_STATUSES, departmentOf,
-  type Department, type TenderStatus, type TenderWorkType,
+  HOLDER_LABEL, MAX_TENDER_FILE_BYTES, STAGE_STATUSES, STAGE_STATUS_LABEL, TENDER_FILE_EXTENSIONS, TENDER_STATUSES, stageCount, stageHeading,
+  type Department, type Holder, type StageStatus, type TenderStatus, type TenderWorkType,
 } from "@/lib/tender-constants";
 import { getStorage } from "@/server/storage";
-import { logActivity } from "@/server/activity";
+import { logActivity, notifyUsers, permissionAudience } from "@/server/activity";
 import { deleteStoredFiles } from "@/server/cleanup";
 import type { SessionUser } from "@/server/session-user";
 
 const VIEW = { design: PERMS.designView, production: PERMS.productionView } as const;
 const MANAGE = { design: PERMS.designManage, production: PERMS.productionManage } as const;
-const TYPES: Record<Department, readonly TenderWorkType[]> = { design: DESIGN_WORK_TYPES, production: PRODUCTION_WORK_TYPES };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Design sees every record; Production only sees a record once Marketing has sent it there. */
+const SCOPE: Record<Department, string> = { design: "true", production: "t.sent_to_production_at is not null" };
+const AUDIENCE_CODES: Record<Holder, string[]> = {
+  marketing: [PERMS.tenderManage, PERMS.tenderView],
+  design: [PERMS.designManage, PERMS.designView],
+  production: [PERMS.productionManage, PERMS.productionView],
+};
+const HOLDER_LINK: Record<Holder, string> = { marketing: "/marketing", design: "/design", production: "/production" };
 
 export const canViewDepartment = (u: SessionUser, d: Department) => hasPerm(u, VIEW[d]) || hasPerm(u, MANAGE[d]);
 export const canManageDepartment = (u: SessionUser, d: Department) => hasPerm(u, MANAGE[d]);
@@ -22,24 +30,34 @@ function assertView(u: SessionUser, d: Department) {
   if (!canViewDepartment(u, d)) throw new ForbiddenError();
 }
 
+export type Stage = { stageNo: number; status: StageStatus; remarks: string | null };
 export type DeptRecord = {
   id: string; code: string; name: string; sourcePerson: string | null; workType: TenderWorkType; workTypeOther: string | null;
   startDate: string | null; finalisedDate: string | null; status: TenderStatus; fileCount: number;
+  currentDepartment: Holder; meetingsCount: number; meetingDates: string[]; stages: Stage[];
 };
 export type DeptFile = { id: string; fileName: string; size: number; uploadedAt: string; uploadedBy: string | null };
 
 const SORTS: Record<string, string> = {
   code: "t.code", name: "t.name", source: "t.source_person", type: "t.work_type", start: "t.start_date", finalised: "t.finalised_date",
-  status: "t.status", files: "file_count", updated: "t.updated_at",
+  status: "t.status", files: "file_count", updated: "t.updated_at", holder: "t.current_department", meetings: "t.meetings_count",
 };
+
+/** Fills in the stages that have no row yet (they are Pending) so there is exactly one per meeting. */
+function fillStages(rows: Row[], meetings: number): Stage[] {
+  return Array.from({ length: stageCount(meetings) }, (_, i) => {
+    const r = rows.find((x) => x.stage_no === i + 1);
+    return { stageNo: i + 1, status: r?.status ?? "pending", remarks: r?.remarks ?? null };
+  });
+}
 
 export async function listDepartment(
   user: SessionUser, dept: Department,
   opts: { q?: string; status?: string; page: number; pageSize: number; sort: string; dir: "asc" | "desc" },
 ) {
   assertView(user, dept);
-  const params: unknown[] = [TYPES[dept]];
-  const where = ["t.work_type = any($1::text[])"];
+  const params: unknown[] = [dept];
+  const where = [SCOPE[dept]];
   const q = opts.q?.trim();
   if (q) {
     params.push(`%${q.replace(/[%_\\]/g, "\\$&")}%`);
@@ -53,39 +71,47 @@ export async function listDepartment(
   return withUser(user.id, async (db) => {
     const r = await db.query(
       `select t.id, t.code, t.name, t.source_person, t.work_type, t.work_type_other, t.start_date, t.finalised_date, t.status,
-              (select count(*)::int from "proj-dashboard-tender-files" f where f.tender_id = t.id) as file_count,
+              t.current_department, t.meetings_count, t.meeting_dates,
+              (select count(*)::int from "proj-dashboard-tender-files" f where f.tender_id = t.id and f.department = $1) as file_count,
               count(*) over()::int as total
          from "proj-dashboard-tenders" t where ${where.join(" and ")}
         order by ${order} limit ${opts.pageSize} offset ${(opts.page - 1) * opts.pageSize}`,
       params,
     );
+    const ids = r.rows.map((x) => x.id as string);
+    const st = ids.length
+      ? (await db.query(`select tender_id, stage_no, status, remarks from "proj-dashboard-tender-stages" where department = $1 and tender_id = any($2::uuid[])`, [dept, ids])).rows
+      : [];
     const items: DeptRecord[] = r.rows.map((x) => ({
       id: x.id, code: x.code, name: x.name, sourcePerson: x.source_person, workType: x.work_type, workTypeOther: x.work_type_other,
       startDate: x.start_date, finalisedDate: x.finalised_date, status: x.status, fileCount: x.file_count,
+      currentDepartment: x.current_department, meetingsCount: x.meetings_count, meetingDates: Array.isArray(x.meeting_dates) ? x.meeting_dates : [],
+      stages: fillStages(st.filter((s) => s.tender_id === x.id), x.meetings_count),
     }));
     return { items, total: r.rows[0]?.total ?? 0, page: opts.page, pageSize: opts.pageSize };
   });
 }
 
-/** Loads a record and the department that owns it; RLS makes this a 404 for anyone without access. */
+/** Loads a record; RLS makes this a 404 for anyone without access. */
 async function loadRecord(db: Db, tenderId: string) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenderId)) throw new NotFoundError();
-  const r = (await db.query(`select id, code, name, work_type from "proj-dashboard-tenders" where id = $1`, [tenderId])).rows[0];
+  if (!UUID.test(tenderId)) throw new NotFoundError();
+  const r = (await db.query(`select id, code, name, current_department, meetings_count from "proj-dashboard-tenders" where id = $1`, [tenderId])).rows[0];
   if (!r) throw new NotFoundError();
-  return { id: r.id as string, code: r.code as string, name: r.name as string, dept: departmentOf(r.work_type as TenderWorkType) };
+  return { id: r.id as string, code: r.code as string, name: r.name as string, holder: r.current_department as Holder, meetings: r.meetings_count as number };
 }
 
-export async function listFiles(user: SessionUser, tenderId: string): Promise<{ code: string; name: string; department: Department; canManage: boolean; files: DeptFile[] }> {
+export async function listFiles(user: SessionUser, tenderId: string, dept: Department): Promise<{ code: string; name: string; department: Department; canManage: boolean; files: DeptFile[] }> {
+  assertView(user, dept);
   return withUser(user.id, async (db) => {
     const t = await loadRecord(db, tenderId);
     const rows = (await db.query(
       `select f.id, f.file_name, f.file_size, f.created_at, u.full_name as uploader
          from "proj-dashboard-tender-files" f left join "proj-dashboard-users" u on u.id = f.uploaded_by
-        where f.tender_id = $1 order by f.created_at desc`,
-      [tenderId],
+        where f.tender_id = $1 and f.department = $2 order by f.created_at desc`,
+      [tenderId, dept],
     )).rows;
     return {
-      code: t.code, name: t.name, department: t.dept, canManage: canManageDepartment(user, t.dept),
+      code: t.code, name: t.name, department: dept, canManage: canManageDepartment(user, dept),
       files: rows.map((x) => ({ id: x.id, fileName: x.file_name, size: Number(x.file_size), uploadedAt: x.created_at, uploadedBy: x.uploader })),
     };
   });
@@ -99,7 +125,7 @@ const MIME: Record<string, string> = {
 export const INLINE_EXT = new Set(["pdf", "png", "jpg", "jpeg"]);
 const extOf = (name: string) => (name.split(".").pop() ?? "").toLowerCase();
 
-export async function addFile(user: SessionUser, tenderId: string, file: { name: string; data: Buffer }) {
+export async function addFile(user: SessionUser, tenderId: string, dept: Department, file: { name: string; data: Buffer }) {
   const name = file.name.replace(/[\\/]/g, "_").trim().slice(0, 200);
   const ext = extOf(name);
   if (!name) throw new ValidationError("Choose a file to upload.");
@@ -113,17 +139,17 @@ export async function addFile(user: SessionUser, tenderId: string, file: { name:
   try {
     return await withUser(user.id, async (db) => {
       const t = await loadRecord(db, tenderId);
-      if (!canManageDepartment(user, t.dept)) throw new ForbiddenError("You do not have permission to upload files for this department.");
+      if (!canManageDepartment(user, dept)) throw new ForbiddenError("You do not have permission to upload files for this department.");
       await getStorage().put(key, file.data, MIME[ext] ?? "application/octet-stream");
       stored = true;
       const r = await db.query(
         `insert into "proj-dashboard-tender-files" (tender_id, department, file_name, content_type, file_size, storage_key, uploaded_by)
          values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [tenderId, t.dept, name, MIME[ext] ?? "application/octet-stream", file.data.length, key, user.id],
+        [tenderId, dept, name, MIME[ext] ?? "application/octet-stream", file.data.length, key, user.id],
       );
       await logActivity(db, user, {
         action: "tender.file_upload", entityType: "tender", entityId: tenderId,
-        summary: `Uploaded "${name}" to ${t.code} – ${t.name} (${t.dept === "design" ? "Design" : "Production"} Department)`,
+        summary: `Uploaded "${name}" to ${t.code} – ${t.name} (${dept === "design" ? "Design" : "Production"} Department)`,
       });
       return { id: r.rows[0].id as string };
     });
@@ -152,7 +178,7 @@ export async function deleteFile(user: SessionUser, fileId: string) {
 }
 
 export async function getFileForDownload(user: SessionUser, fileId: string) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId)) throw new NotFoundError();
+  if (!UUID.test(fileId)) throw new NotFoundError();
   return withUser(user.id, async (db) => {
     const f = (await db.query(`select file_name, storage_key, tender_id from "proj-dashboard-tender-files" where id = $1`, [fileId])).rows[0];
     if (!f) throw new NotFoundError();
@@ -160,6 +186,71 @@ export async function getFileForDownload(user: SessionUser, fileId: string) {
     await logActivity(db, user, { action: "tender.file_download", entityType: "tender", entityId: f.tender_id, summary: `Downloaded "${f.file_name}" from ${t.code}` });
     const ext = extOf(f.file_name);
     return { key: f.storage_key as string, fileName: f.file_name as string, contentType: MIME[ext] ?? "application/octet-stream", inline: INLINE_EXT.has(ext) };
+  });
+}
+
+// ---------------------------------------------------------------- workflow: approval stages + hand-off
+async function notifyHolder(db: Db, user: SessionUser, to: Holder, t: { id: string; code: string; name: string }, title: string, body: string) {
+  await notifyUsers(db, user, await permissionAudience(db, AUDIENCE_CODES[to]), {
+    type: "tender.workflow", title, body: `${t.code} – ${t.name}${body ? `: ${body}` : ""}`, link: HOLDER_LINK[to],
+  });
+}
+
+/** Set the status / remarks of one approval stage (1 = first meeting). Only the department that holds the record may do this. */
+export async function setStage(user: SessionUser, tenderId: string, dept: Department, stageNo: number, input: { status: string; remarks: string }) {
+  if (!canManageDepartment(user, dept)) throw new ForbiddenError("You do not have permission to update this department's approvals.");
+  if (!(STAGE_STATUSES as readonly string[]).includes(input.status)) throw new ValidationError("Choose a valid status.");
+  const status = input.status as StageStatus;
+  const remarks = input.remarks.trim().slice(0, 1000);
+  return withUser(user.id, async (db) => {
+    const t = await loadRecord(db, tenderId);
+    if (!Number.isInteger(stageNo) || stageNo < 1 || stageNo > stageCount(t.meetings)) throw new ValidationError("That approval stage does not exist for this record.");
+    const prev = (await db.query(`select status, remarks from "proj-dashboard-tender-stages" where tender_id = $1 and department = $2 and stage_no = $3`, [tenderId, dept, stageNo])).rows[0];
+    const prevStatus = (prev?.status ?? "pending") as StageStatus;
+    if (prevStatus === status && (prev?.remarks ?? "") === remarks) return { id: tenderId };
+    await db.query(
+      `insert into "proj-dashboard-tender-stages" (tender_id, department, stage_no, status, remarks, updated_by) values ($1,$2,$3,$4,$5,$6)
+       on conflict (tender_id, department, stage_no) do update set status = excluded.status, remarks = excluded.remarks, updated_by = excluded.updated_by, updated_at = now()`,
+      [tenderId, dept, stageNo, status, remarks || null, user.id],
+    );
+    const label = stageHeading(dept, stageNo - 1);
+    await logActivity(db, user, {
+      action: "tender.stage_update", entityType: "tender", entityId: tenderId,
+      summary: `${label} of ${t.code} – ${t.name}: ${STAGE_STATUS_LABEL[status]}`,
+      previous: { status: prevStatus, remarks: prev?.remarks ?? "" }, next: { status, remarks },
+    });
+    if (status !== prevStatus && status !== "pending") await notifyHolder(db, user, "marketing", t, `${label}: ${STAGE_STATUS_LABEL[status]}`, remarks);
+    return { id: tenderId };
+  });
+}
+
+/**
+ * Pass a record on. Design / Production can only return it to Marketing, and only after the latest approval has been
+ * worked on. Marketing can send it to Design or Production. The database function re-checks the permissions.
+ */
+export async function handoffRecord(user: SessionUser, tenderId: string, to: string) {
+  if (!(["marketing", "design", "production"] as readonly string[]).includes(to)) throw new ValidationError("Choose a valid department.");
+  const target = to as Holder;
+  return withUser(user.id, async (db) => {
+    const t = await loadRecord(db, tenderId);
+    if (t.holder === target) throw new ConflictError(`This record is already with ${HOLDER_LABEL[target]}.`);
+    if (!hasPerm(user, PERMS.tenderManage)) {
+      if (target !== "marketing") throw new ForbiddenError("Only Marketing can send a record to another department.");
+      if (t.holder === "marketing" || !canManageDepartment(user, t.holder)) throw new ForbiddenError("You do not have permission to return this record.");
+      const n = stageCount(t.meetings);
+      const latest = (await db.query(
+        `select status from "proj-dashboard-tender-stages" where tender_id = $1 and department = $2 and stage_no = $3`, [tenderId, t.holder, n],
+      )).rows[0];
+      if (!latest || latest.status === "pending")
+        throw new ConflictError(`Update the ${stageHeading(t.holder, n - 1)} status before returning the record to Marketing.`);
+    }
+    await db.query(`select app_tender_handoff($1, $2)`, [tenderId, target]);
+    await logActivity(db, user, {
+      action: "tender.handoff", entityType: "tender", entityId: tenderId,
+      summary: `${t.code} – ${t.name} moved from ${HOLDER_LABEL[t.holder]} to ${HOLDER_LABEL[target]}`, previous: { department: t.holder }, next: { department: target },
+    });
+    await notifyHolder(db, user, target, t, target === "marketing" ? `Returned by ${HOLDER_LABEL[t.holder]}` : "New record for your department", `from ${HOLDER_LABEL[t.holder]}`);
+    return { id: tenderId };
   });
 }
 
@@ -176,8 +267,8 @@ export type Overview = {
 export async function getRecordOverview(user: SessionUser, dept?: Department): Promise<Overview> {
   if (dept) assertView(user, dept);
   else if (!hasPerm(user, PERMS.tenderView) && !hasPerm(user, PERMS.tenderManage)) throw new ForbiddenError();
-  const params: unknown[] = dept ? [TYPES[dept]] : [];
-  const w = dept ? "where t.work_type = any($1::text[])" : "";
+  const params: unknown[] = [];
+  const w = dept ? `where ${SCOPE[dept]}` : "";
   return withUser(user.id, async (db) => {
     const s = (await db.query(`select t.status, count(*)::int as n, coalesce(sum(t.expected_cost),0)::float8 as cost from "proj-dashboard-tenders" t ${w} group by t.status`, params)).rows;
     const files = (await db.query(
