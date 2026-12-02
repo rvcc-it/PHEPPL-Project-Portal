@@ -106,9 +106,12 @@ describe("Department hand-off workflow", () => {
   test("only Marketing can send a record to Production; Production then sees it and has its own approvals", async () => {
     await setStage(design, id, "design", 2, { status: "changes_requested", remarks: "Revise the layout" });
     await handoffRecord(design, id, "marketing");
-    await rejects(handoffRecord(design, id, "production"), ForbiddenError);
+    await rejects(handoffRecord(design, id, "production"), ConflictError, /Won/); // not Won yet
     await rejects(handoffRecord(nobody, id, "marketing"), NotFoundError); // RLS hides the record entirely
-    await handoffRecord(marketing, id, "production");
+    await updateTender(marketing, id, form({ status: "won", meetingsCount: 2, meetingDates: ["2026-02-01", "2026-03-01"], meetingAmounts: ["1000", "900"] }));
+    await rejects(handoffRecord(marketing, id, "production"), ForbiddenError, /through the Design/); // only Design passes it on
+    await handoffRecord(marketing, id, "design");
+    await handoffRecord(design, id, "production");
     assert.equal(await holder(id), "production");
     const p = await listDepartment(production, "production", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
     assert.equal(p.items.length, 1);

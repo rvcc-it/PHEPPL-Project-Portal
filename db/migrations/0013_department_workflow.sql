@@ -56,7 +56,7 @@ create policy tenders_select on "proj-dashboard-tenders" for select to app_authe
 -- change the holder, and it enforces the rules: a department can only return a record it holds, to Marketing.
 create or replace function app_tender_handoff(p_tender uuid, p_to text) returns void
 language plpgsql security definer set search_path = public as $$
-declare cur text;
+declare cur text; cur_status text;
 begin
   if app_uid() is null then
     raise exception 'Permission denied: not signed in' using errcode = '42501';
@@ -64,13 +64,19 @@ begin
   if p_to not in ('marketing','design','production') then
     raise exception 'Unknown department' using errcode = '22023';
   end if;
-  select current_department into cur from "proj-dashboard-tenders" where id = p_tender for update;
+  select current_department, status into cur, cur_status from "proj-dashboard-tenders" where id = p_tender for update;
   if not found then
     raise exception 'Record not found' using errcode = 'P0002';
   end if;
+  if p_to = 'production' and cur_status <> 'won' then
+    raise exception 'Only a Won tender can be sent to Production' using errcode = '23514';
+  end if;
   if not app_has_perm('tender.manage') then
-    if p_to <> 'marketing'
-       or not ((cur = 'design' and app_has_perm('design.manage')) or (cur = 'production' and app_has_perm('production.manage'))) then
+    -- Design may return a record to Marketing or (when Won) pass it to Production; Production may only return it.
+    if not (
+         (p_to = 'marketing'  and ((cur = 'design' and app_has_perm('design.manage')) or (cur = 'production' and app_has_perm('production.manage'))))
+      or (p_to = 'production' and cur = 'design' and app_has_perm('design.manage'))
+    ) then
       raise exception 'Permission denied: you cannot move this record' using errcode = '42501';
     end if;
   end if;

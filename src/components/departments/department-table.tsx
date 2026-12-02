@@ -3,7 +3,9 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { handoffAction, setStageAction } from "@/actions/departments";
-import { CornerUpLeft, Paperclip, PencilRuler } from "lucide-react";
+import Link from "next/link";
+import { CornerUpLeft, Factory, MoreHorizontal, Paperclip, Pencil, PencilRuler } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/common/empty-state";
@@ -77,7 +79,7 @@ function StageCell({ record, stageNo, dept, editable }: { record: DeptRecord; st
   );
 }
 
-export function DepartmentTable({ items, total, page, pageSize, noun, canManage, dept }: { items: DeptRecord[]; total: number; page: number; pageSize: number; noun: string; canManage: boolean; dept: Department }) {
+export function DepartmentTable({ items, total, page, pageSize, noun, canManage, canEditTender, dept }: { items: DeptRecord[]; total: number; page: number; pageSize: number; noun: string; canManage: boolean; canEditTender: boolean; dept: Department }) {
   const { update, params } = useUrlState();
   const router = useRouter();
   const [filesFor, setFilesFor] = useState<string | null>(null);
@@ -92,6 +94,15 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
     setReturning(null);
     if (!res.ok) return toast.error(res.error);
     toast.success(`${r.code} returned to Marketing & Tender`);
+    router.refresh();
+  }
+
+  async function sendOn(r: DeptRecord) {
+    setReturning(r.id);
+    const res = await handoffAction(r.id, "production");
+    setReturning(null);
+    if (!res.ok) return toast.error(res.error);
+    toast.success(`${r.code} sent to Production`);
     router.refresh();
   }
 
@@ -126,7 +137,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                 {Array.from({ length: maxStages }, (_, k) => <th key={k} className={plain}>{stageHeading(dept, k)}</th>)}
                 <SortHead id="status">Tender Status</SortHead>
                 <SortHead id="files" className="whitespace-nowrap">Files</SortHead>
-                {canManage && <th className={plain}>Action</th>}
+                <th className="w-12 px-2" aria-label="Actions" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -153,15 +164,21 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                         <Paperclip /> {r.fileCount} {r.fileCount === 1 ? "file" : "files"}
                       </Button>
                     </TableCell>
-                    {canManage && (
-                      <TableCell>
-                        {mine ? (
-                          <Button variant="outline" size="sm" disabled={returning === r.id} onClick={() => void giveBack(r)} title="Hand this record back to Marketing & Tender">
-                            <CornerUpLeft /> Return to Marketing
-                          </Button>
-                        ) : <span className="text-xs text-muted-foreground">With {HOLDER_LABEL[r.currentDepartment]}</span>}
-                      </TableCell>
-                    )}
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${r.code}`} />}><MoreHorizontal /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          {canEditTender && <DropdownMenuItem render={<Link href={`/marketing/${r.id}/edit`} />}><Pencil /> Edit</DropdownMenuItem>}
+                          <DropdownMenuItem onClick={() => setFilesFor(r.id)}><Paperclip /> Files</DropdownMenuItem>
+                          {canManage && mine && (
+                            <DropdownMenuItem disabled={returning === r.id} onClick={() => void giveBack(r)}><CornerUpLeft /> Return to Marketing</DropdownMenuItem>
+                          )}
+                          {canManage && mine && dept === "design" && r.status === "won" && (
+                            <DropdownMenuItem disabled={returning === r.id} onClick={() => void sendOn(r)}><Factory /> Send to Production</DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
                   </TableRow>
                 );
               })}

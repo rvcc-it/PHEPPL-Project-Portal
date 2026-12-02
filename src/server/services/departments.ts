@@ -95,9 +95,9 @@ export async function listDepartment(
 /** Loads a record; RLS makes this a 404 for anyone without access. */
 async function loadRecord(db: Db, tenderId: string) {
   if (!UUID.test(tenderId)) throw new NotFoundError();
-  const r = (await db.query(`select id, code, name, current_department, meetings_count from "proj-dashboard-tenders" where id = $1`, [tenderId])).rows[0];
+  const r = (await db.query(`select id, code, name, current_department, meetings_count, status from "proj-dashboard-tenders" where id = $1`, [tenderId])).rows[0];
   if (!r) throw new NotFoundError();
-  return { id: r.id as string, code: r.code as string, name: r.name as string, holder: r.current_department as Holder, meetings: r.meetings_count as number };
+  return { status: r.status as string, id: r.id as string, code: r.code as string, name: r.name as string, holder: r.current_department as Holder, meetings: r.meetings_count as number };
 }
 
 export async function listFiles(user: SessionUser, tenderId: string, dept: Department): Promise<{ code: string; name: string; department: Department; canManage: boolean; files: DeptFile[] }> {
@@ -234,15 +234,19 @@ export async function handoffRecord(user: SessionUser, tenderId: string, to: str
   return withUser(user.id, async (db) => {
     const t = await loadRecord(db, tenderId);
     if (t.holder === target) throw new ConflictError(`This record is already with ${HOLDER_LABEL[target]}.`);
+    if (target === "production" && t.status !== "won") throw new ConflictError("Only a Won tender can be sent to Production.");
+    if (target === "production" && t.holder !== "design") throw new ForbiddenError("A record reaches Production through the Design Department.");
     if (!hasPerm(user, PERMS.tenderManage)) {
-      if (target !== "marketing") throw new ForbiddenError("Only Marketing can send a record to another department.");
-      if (t.holder === "marketing" || !canManageDepartment(user, t.holder)) throw new ForbiddenError("You do not have permission to return this record.");
+      // Design may return a record to Marketing or (when Won) pass it to Production; Production may only return it.
+      if (target === "design") throw new ForbiddenError("Only Marketing can send a record to Design.");
+      if (target === "production" && t.holder !== "design") throw new ForbiddenError("Only Design can send a record to Production.");
+      if (t.holder === "marketing" || !canManageDepartment(user, t.holder)) throw new ForbiddenError("You do not have permission to move this record.");
       const n = stageCount(t.meetings);
       const latest = (await db.query(
         `select status from "proj-dashboard-tender-stages" where tender_id = $1 and department = $2 and stage_no = $3`, [tenderId, t.holder, n],
       )).rows[0];
       if (!latest || latest.status === "pending")
-        throw new ConflictError(`Update the ${stageHeading(t.holder, n - 1)} status before returning the record to Marketing.`);
+        throw new ConflictError(`Update the ${stageHeading(t.holder, n - 1)} status before passing the record on.`);
     }
     await db.query(`select app_tender_handoff($1, $2)`, [tenderId, target]);
     await logActivity(db, user, {

@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Megaphone, MoreHorizontal, Pencil, PencilRuler, Factory, Plus, Trash2 } from "lucide-react";
+import { FolderKanban, Megaphone, MoreHorizontal, Pencil, PencilRuler, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,6 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                           <DropdownMenuItem render={<Link href={`/marketing/${t.id}/edit`} />}><Pencil /> Edit</DropdownMenuItem>
                           {t.projectId && <DropdownMenuItem render={<Link href={`/projects/${t.projectId}`} />}><FolderKanban /> View project</DropdownMenuItem>}
                           {t.currentDepartment !== "design" && <DropdownMenuItem onClick={() => void sendTo(t, "design")}><PencilRuler /> Send to Design</DropdownMenuItem>}
-                          {t.currentDepartment !== "production" && <DropdownMenuItem onClick={() => void sendTo(t, "production")}><Factory /> Send to Production</DropdownMenuItem>}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}><Trash2 /> Delete</DropdownMenuItem>
                         </DropdownMenuContent>
