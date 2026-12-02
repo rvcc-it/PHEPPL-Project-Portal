@@ -16,14 +16,24 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  HOLDER_BADGE, HOLDER_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
+  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
 import { handoffAction } from "@/actions/departments";
-import type { Tender } from "@/server/services/tenders";
+import type { StageSummary, Tender } from "@/server/services/tenders";
 
 const dash = (v?: string | null) => v || <span className="text-muted-foreground">—</span>;
 const plain = "px-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground";
+
+/** Status of a department's latest action plus the tasks it has finished (DWG & PDF, Design, BOQ). */
+function StageSummaryCell({ s }: { s: StageSummary }) {
+  return (
+    <div className="min-w-40 space-y-1">
+      <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STAGE_STATUS_BADGE[s.status]}`}>{STAGE_STATUS_LABEL[s.status]}</span>
+      {s.tasks.length > 0 && <p className="text-xs text-muted-foreground">{s.tasks.map((x) => STAGE_TASK_LABEL[x]).join(" · ")}</p>}
+    </div>
+  );
+}
 
 export function TendersTable({ items, total, page, pageSize, canManage }: { items: Tender[]; total: number; page: number; pageSize: number; canManage: boolean }) {
   const { update, params } = useUrlState();
@@ -81,6 +91,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <SortHead id="finalised" className="whitespace-nowrap">Finalised Date</SortHead>
                 <SortHead id="status">Status</SortHead>
                 <SortHead id="holder" className="whitespace-nowrap">Current Dept</SortHead>
+                <th className={plain}>Design Update</th>
+                <th className={plain}>Production Update</th>
                 <th className={plain}>Last Returned</th>
                 <th className={plain}>Remarks</th>
                 <th className={plain}>Action Needed</th>
@@ -113,6 +125,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.finalisedDate)}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[t.status]}`}>{TENDER_STATUS_LABEL[t.status]}</span></TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${HOLDER_BADGE[t.currentDepartment]}`}>{HOLDER_LABEL[t.currentDepartment]}</span></TableCell>
+                  <TableCell><StageSummaryCell s={t.designUpdate} /></TableCell>
+                  <TableCell>{t.productionUpdate ? <StageSummaryCell s={t.productionUpdate} /> : <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     {t.returnedAt ? <>{formatDate(t.returnedAt)}<span className="block text-[11px]">from {t.returnedFrom ? HOLDER_LABEL[t.returnedFrom] : ""}</span></> : "—"}
                   </TableCell>

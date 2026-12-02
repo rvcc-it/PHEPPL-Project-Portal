@@ -31,6 +31,6 @@ export function baseProject(over: Record<string, unknown> = {}) {
   return {
     code: "", name: "ZZ Test Project", clientName: "Test Client", mainContractor: "", consultant: "", location: "Riyadh", description: "",
     category: "Building Construction", projectManagerId: "", memberIds: [] as string[], startDate: "2026-01-01", expectedCompletion: "2026-12-31",
-    actualCompletion: "", status: "active", progress: 10, contractValue: "", remarks: "", ...over,
+    actualCompletion: "", status: "active", progress: 10, contractValue: "", estimatedValue: "", remarks: "", ...over,
   };
 }

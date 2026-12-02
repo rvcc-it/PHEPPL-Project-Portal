@@ -48,7 +48,7 @@ export function ProjectForm({
       category: project?.category ?? categories[0] ?? "", projectManagerId: project?.managerId ?? "", memberIds: [],
       startDate: project?.startDate ?? "", expectedCompletion: project?.expectedCompletion ?? "", actualCompletion: project?.actualCompletion ?? "",
       status: (project?.status as ProjectInput["status"]) ?? "planning", progress: project?.progress ?? 0,
-      contractValue: project?.contractValue ? String(Number(project.contractValue)) : "", remarks: project?.remarks ?? "",
+      contractValue: project?.contractValue ? String(Number(project.contractValue)) : "", estimatedValue: project?.estimatedValue ? String(Number(project.estimatedValue)) : "", remarks: project?.remarks ?? "",
     },
   });
   const { register, handleSubmit, formState: { errors, isSubmitting }, setError, control, watch } = form;
@@ -173,6 +173,9 @@ export function ProjectForm({
         </Field>
         <Field label="Overall progress (%)" htmlFor="progress" error={errors.progress?.message} hint={status === "completed" ? "Completed projects are set to 100%." : undefined}>
           <Input id="progress" type="number" min={0} max={100} step={1} {...register("progress", { valueAsNumber: true })} aria-invalid={!!errors.progress} />
+        </Field>
+        <Field label="Estimated value (INR)" htmlFor="estimatedValue" error={errors.estimatedValue?.message} hint="Your running estimate of the project's value. Starts from the tender's expected cost.">
+          <Input id="estimatedValue" inputMode="decimal" placeholder="0.00" {...register("estimatedValue")} />
         </Field>
         {canViewContract && (
           <Field label="Contract value (INR)" htmlFor="contractValue" error={errors.contractValue?.message} hint={canEditContract ? "Restricted – visible only to authorised users." : "Read only."}>

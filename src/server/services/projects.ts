@@ -16,13 +16,13 @@ export type ProjectListItem = {
   status: string; progress: number; startDate: string | null; expectedCompletion: string | null; actualCompletion: string | null;
   updatedAt: string; isArchived: boolean; managerId: string | null; managerName: string | null; docCount: number; canEdit: boolean;
   // details carried over from the Marketing & Tender record (empty when the project has none or the viewer cannot see it)
-  sourcePerson?: string | null; clientRequirement?: string | null; finalisedDate?: string | null; expectedCost?: string | null; meetingsCount?: number | null;
+  sourcePerson?: string | null; clientRequirement?: string | null; finalisedDate?: string | null; expectedCost?: string | null; meetingsCount?: number | null; estimatedValue?: string | null;
 };
 
 const SORTS: Record<string, string> = {
   code: "p.code", name: "p.name", client: "p.client_name", location: "p.location", manager: "pm.full_name", status: "p.status",
   start: "p.start_date", expected: "p.expected_completion", progress: "p.progress", docs: "doc_count", updated: "p.updated_at",
-  source: "t.source_person", worktype: "p.category", requirement: "t.client_requirement", finalised: "t.finalised_date", cost: "t.expected_cost", meetings: "t.meetings_count",
+  source: "t.source_person", worktype: "p.category", requirement: "t.client_requirement", finalised: "t.finalised_date", cost: "t.expected_cost", meetings: "t.meetings_count", estimated: "p.estimated_value",
 };
 
 /** wonOnly: only projects that came from a Won Marketing & Tender record. */
@@ -40,7 +40,7 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
               p.actual_completion, p.updated_at, p.is_archived, pm.id as manager_id, pm.full_name as manager_name,
               (select count(*)::int from "proj-dashboard-documents" d where d.project_id = p.id and d.deleted_at is null) as doc_count,
               app_can_edit_project(p.id) as can_edit,
-              t.source_person, t.client_requirement, t.finalised_date, t.expected_cost, t.meetings_count,
+              t.source_person, t.client_requirement, t.finalised_date, t.expected_cost, t.meetings_count, p.estimated_value,
               count(*) over()::int as total
          from "proj-dashboard-projects" p left join "proj-dashboard-users" pm on pm.id = p.project_manager_id
          left join "proj-dashboard-tenders" t on t.id = p.tender_id
@@ -55,6 +55,7 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
       updatedAt: x.updated_at, isArchived: x.is_archived, managerId: x.manager_id, managerName: x.manager_name, docCount: x.doc_count, canEdit: x.can_edit,
       sourcePerson: x.source_person, clientRequirement: x.client_requirement, finalisedDate: x.finalised_date,
       expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), meetingsCount: x.meetings_count,
+      estimatedValue: x.estimated_value === null || x.estimated_value === undefined ? null : String(x.estimated_value),
     }));
     return { items, total: r.rows[0]?.total ?? 0, page, pageSize };
   });
@@ -87,7 +88,7 @@ export type ProjectDetail = {
   description: string | null; category: string; managerId: string | null; managerName: string | null; status: string; progress: number;
   startDate: string | null; expectedCompletion: string | null; actualCompletion: string | null; remarks: string | null;
   hasCover: boolean; isArchived: boolean; archivedAt: string | null; createdAt: string; updatedAt: string; createdByName: string | null; updatedByName: string | null;
-  contractValue: string | null; currency: string; contractValueVisible: boolean;
+  contractValue: string | null; currency: string; contractValueVisible: boolean; estimatedValue: string | null;
   caps: { edit: boolean; upload: boolean; deleteDocs: boolean; manageTeam: boolean };
   docCount: number; memberCount: number;
 };
@@ -115,6 +116,7 @@ export async function getProject(user: SessionUser, id: string): Promise<Project
       status: p.status, progress: p.progress, startDate: p.start_date, expectedCompletion: p.expected_completion,
       actualCompletion: p.actual_completion, remarks: p.remarks, hasCover: !!p.cover_key, isArchived: p.is_archived, archivedAt: p.archived_at,
       createdAt: p.created_at, updatedAt: p.updated_at, createdByName: p.created_by_name, updatedByName: p.updated_by_name,
+      estimatedValue: p.estimated_value === null || p.estimated_value === undefined ? null : String(p.estimated_value),
       contractValue: fin.rows[0]?.contract_value ?? null, currency: fin.rows[0]?.currency ?? "INR",
       contractValueVisible: hasPerm(user, PERMS.projectViewContractValue),
       caps: { edit: p.c_edit, upload: p.c_upload, deleteDocs: p.c_del, manageTeam: p.c_team },
@@ -162,6 +164,7 @@ function normalise(i: ProjectInput) {
     name: i.name, client_name: i.clientName, main_contractor: nul(i.mainContractor), consultant: nul(i.consultant), location: i.location,
     description: nul(i.description), category: i.category, status, progress, start_date: nul(i.startDate),
     expected_completion: nul(i.expectedCompletion), actual_completion: actual, remarks: nul(i.remarks),
+    estimated_value: i.estimatedValue ? Number(i.estimatedValue).toFixed(2) : null,
   };
 }
 
@@ -195,7 +198,7 @@ export async function createProjectFromTender(
   const input = parseInput({
     code: t.code, name: t.name, clientName: t.clientName, mainContractor: "", consultant: "", location: t.location, description: "",
     category: t.category, projectManagerId: "", memberIds: [], startDate: t.startDate, expectedCompletion: "", actualCompletion: "",
-    status: "planning", progress: 0, contractValue: "", remarks: t.remarks,
+    status: "planning", progress: 0, contractValue: "", estimatedValue: "", remarks: t.remarks,
   });
   return insertProject(db, user, input, t.id);
 }
@@ -209,10 +212,10 @@ async function insertProject(db: Db, user: SessionUser, input: ProjectInput, ten
     const code = input.code || (await nextProjectCode(db));
     const ins = await db.query(
       `insert into "proj-dashboard-projects" (code, name, client_name, main_contractor, consultant, location, description, category, project_manager_id, status,
-                             progress, start_date, expected_completion, actual_completion, remarks, created_by, updated_by, tender_id)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17) returning id, code`,
+                             progress, start_date, expected_completion, actual_completion, remarks, created_by, updated_by, tender_id, estimated_value)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17, coalesce($18::numeric, (select expected_cost from "proj-dashboard-tenders" where id = $17))) returning id, code`,
       [code, n.name, n.client_name, n.main_contractor, n.consultant, n.location, n.description, n.category, nul(input.projectManagerId),
-       n.status, n.progress, n.start_date, n.expected_completion, n.actual_completion, n.remarks, user.id, tenderId],
+       n.status, n.progress, n.start_date, n.expected_completion, n.actual_completion, n.remarks, user.id, tenderId, n.estimated_value],
     );
     const { id } = ins.rows[0];
     if (input.contractValue)

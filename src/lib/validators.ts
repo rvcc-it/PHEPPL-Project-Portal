@@ -35,6 +35,7 @@ export const projectSchema = z
     status: z.enum(PROJECT_STATUSES),
     progress: z.number("Enter a number").int("Whole numbers only").min(0).max(100),
     contractValue: z.string().trim().regex(/^(\d{1,13}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)"),
+    estimatedValue: z.string().trim().regex(/^(\d{1,13}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)"),
     remarks: z.string().trim().max(2000),
   })
   .superRefine((v, ctx) => {

@@ -33,14 +33,15 @@ function assertView(u: SessionUser, d: Department) {
 export type Stage = { stageNo: number; status: StageStatus; remarks: string | null; tasks: StageTask[] };
 export type DeptRecord = {
   id: string; code: string; name: string; sourcePerson: string | null; workType: TenderWorkType; workTypeOther: string | null;
-  startDate: string | null; finalisedDate: string | null; status: TenderStatus; fileCount: number;
+  startDate: string | null; finalisedDate: string | null; status: TenderStatus; linkCount: number;
   currentDepartment: Holder; meetingsCount: number; meetingDates: string[]; stages: Stage[];
 };
+export type DeptLink = { id: string; title: string; url: string; addedAt: string; addedBy: string | null };
 export type DeptFile = { id: string; fileName: string; size: number; uploadedAt: string; uploadedBy: string | null };
 
 const SORTS: Record<string, string> = {
   code: "t.code", name: "t.name", source: "t.source_person", type: "t.work_type", start: "t.start_date", finalised: "t.finalised_date",
-  status: "t.status", files: "file_count", updated: "t.updated_at", holder: "t.current_department", meetings: "t.meetings_count",
+  status: "t.status", links: "link_count", updated: "t.updated_at", holder: "t.current_department", meetings: "t.meetings_count",
 };
 
 /** Fills in the stages that have no row yet (they are Pending) so there is exactly one per meeting. */
@@ -72,7 +73,7 @@ export async function listDepartment(
     const r = await db.query(
       `select t.id, t.code, t.name, t.source_person, t.work_type, t.work_type_other, t.start_date, t.finalised_date, t.status,
               t.current_department, t.meetings_count, t.meeting_dates,
-              (select count(*)::int from "proj-dashboard-tender-files" f where f.tender_id = t.id and f.department = $1) as file_count,
+              (select count(*)::int from "proj-dashboard-tender-links" l where l.tender_id = t.id and l.department = $1) as link_count,
               count(*) over()::int as total
          from "proj-dashboard-tenders" t where ${where.join(" and ")}
         order by ${order} limit ${opts.pageSize} offset ${(opts.page - 1) * opts.pageSize}`,
@@ -84,7 +85,7 @@ export async function listDepartment(
       : [];
     const items: DeptRecord[] = r.rows.map((x) => ({
       id: x.id, code: x.code, name: x.name, sourcePerson: x.source_person, workType: x.work_type, workTypeOther: x.work_type_other,
-      startDate: x.start_date, finalisedDate: x.finalised_date, status: x.status, fileCount: x.file_count,
+      startDate: x.start_date, finalisedDate: x.finalised_date, status: x.status, linkCount: x.link_count,
       currentDepartment: x.current_department, meetingsCount: x.meetings_count, meetingDates: Array.isArray(x.meeting_dates) ? x.meeting_dates : [],
       stages: fillStages(st.filter((s) => s.tender_id === x.id), x.meetings_count),
     }));
@@ -114,6 +115,72 @@ export async function listFiles(user: SessionUser, tenderId: string, dept: Depar
       code: t.code, name: t.name, department: dept, canManage: canManageDepartment(user, dept),
       files: rows.map((x) => ({ id: x.id, fileName: x.file_name, size: Number(x.file_size), uploadedAt: x.created_at, uploadedBy: x.uploader })),
     };
+  });
+}
+
+// ---------------------------------------------------------------- shared-drive links (OneDrive, Google Drive, ...)
+const MAX_LINKS = 30;
+
+/** Only https links are accepted (never javascript:, data:, file: ...). */
+export function parseLink(raw: string): URL {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    throw new ValidationError("Enter a valid link, for example https://drive.google.com/…");
+  }
+  if (u.protocol !== "https:" || !u.hostname.includes(".") || u.username || u.password) throw new ValidationError("Only secure https:// links are allowed.");
+  return u;
+}
+
+export async function listLinks(user: SessionUser, tenderId: string, dept: Department) {
+  assertView(user, dept);
+  return withUser(user.id, async (db) => {
+    const t = await loadRecord(db, tenderId);
+    const rows = (await db.query(
+      `select l.id, l.title, l.url, l.created_at, u.full_name as author
+         from "proj-dashboard-tender-links" l left join "proj-dashboard-users" u on u.id = l.created_by
+        where l.tender_id = $1 and l.department = $2 order by l.created_at desc`,
+      [tenderId, dept],
+    )).rows;
+    return {
+      code: t.code, name: t.name, department: dept, canManage: canManageDepartment(user, dept),
+      links: rows.map((x): DeptLink => ({ id: x.id, title: x.title, url: x.url, addedAt: x.created_at, addedBy: x.author })),
+    };
+  });
+}
+
+export async function addLink(user: SessionUser, tenderId: string, dept: Department, input: { title: string; url: string }) {
+  if (!canManageDepartment(user, dept)) throw new ForbiddenError("You do not have permission to add links for this department.");
+  const u = parseLink(input.url);
+  if (input.url.trim().length > 2000) throw new ValidationError("The link is too long.");
+  const title = input.title.trim().slice(0, 200) || u.hostname.replace(/^www\./, "");
+  return withUser(user.id, async (db) => {
+    const t = await loadRecord(db, tenderId);
+    const n = (await db.query(`select count(*)::int as n from "proj-dashboard-tender-links" where tender_id = $1 and department = $2`, [tenderId, dept])).rows[0].n as number;
+    if (n >= MAX_LINKS) throw new ValidationError(`A record can have at most ${MAX_LINKS} links.`);
+    const r = await db.query(
+      `insert into "proj-dashboard-tender-links" (tender_id, department, title, url, created_by) values ($1,$2,$3,$4,$5) returning id`,
+      [tenderId, dept, title, input.url.trim(), user.id],
+    );
+    await logActivity(db, user, {
+      action: "tender.link_add", entityType: "tender", entityId: tenderId,
+      summary: `Added link "${title}" to ${t.code} – ${t.name} (${dept === "design" ? "Design" : "Production"} Department)`,
+    });
+    return { id: r.rows[0].id as string };
+  });
+}
+
+export async function deleteLink(user: SessionUser, linkId: string) {
+  if (!UUID.test(linkId)) throw new NotFoundError();
+  return withUser(user.id, async (db) => {
+    const l = (await db.query(`select id, tender_id, department, title from "proj-dashboard-tender-links" where id = $1`, [linkId])).rows[0];
+    if (!l) throw new NotFoundError();
+    if (!canManageDepartment(user, l.department as Department)) throw new ForbiddenError("You do not have permission to delete links for this department.");
+    const t = await loadRecord(db, l.tender_id);
+    const d = await db.query(`delete from "proj-dashboard-tender-links" where id = $1`, [linkId]);
+    if (d.rowCount === 0) throw new ForbiddenError();
+    await logActivity(db, user, { action: "tender.link_delete", entityType: "tender", entityId: l.tender_id, summary: `Removed link "${l.title}" from ${t.code} – ${t.name}` });
   });
 }
 
@@ -264,7 +331,7 @@ export async function handoffRecord(user: SessionUser, tenderId: string, to: str
 // ---------------------------------------------------------------- overviews
 export type StatusCount = { status: TenderStatus; n: number };
 export type Overview = {
-  total: number; byStatus: StatusCount[]; totalCost: number; files: number;
+  total: number; byStatus: StatusCount[]; totalCost: number; links: number;
   /** expected project cost summed per status (same order as byStatus) */
   valueByStatus: number[];
   recent: { id: string; code: string; name: string; status: TenderStatus; workType: TenderWorkType; workTypeOther: string | null; updatedAt: string }[];
@@ -278,8 +345,8 @@ export async function getRecordOverview(user: SessionUser, dept?: Department): P
   const w = dept ? `where ${SCOPE[dept]}` : "";
   return withUser(user.id, async (db) => {
     const s = (await db.query(`select t.status, count(*)::int as n, coalesce(sum(t.expected_cost),0)::float8 as cost from "proj-dashboard-tenders" t ${w} group by t.status`, params)).rows;
-    const files = (await db.query(
-      `select count(*)::int as n from "proj-dashboard-tender-files" f join "proj-dashboard-tenders" t on t.id = f.tender_id ${w}`, params,
+    const links = (await db.query(
+      `select count(*)::int as n from "proj-dashboard-tender-links" f join "proj-dashboard-tenders" t on t.id = f.tender_id ${w}`, params,
     )).rows[0].n as number;
     const recent = (await db.query(
       `select t.id, t.code, t.name, t.status, t.work_type, t.work_type_other, t.updated_at from "proj-dashboard-tenders" t ${w} order by t.updated_at desc limit 6`, params,
@@ -288,7 +355,7 @@ export async function getRecordOverview(user: SessionUser, dept?: Department): P
       total: s.reduce((a, x) => a + (x.n as number), 0),
       byStatus: TENDER_STATUSES.map((st) => ({ status: st, n: (s.find((x) => x.status === st)?.n as number | undefined) ?? 0 })),
       valueByStatus: TENDER_STATUSES.map((st) => Number(s.find((x) => x.status === st)?.cost ?? 0)),
-      totalCost: s.reduce((a, x) => a + Number(x.cost), 0), files,
+      totalCost: s.reduce((a, x) => a + Number(x.cost), 0), links,
       recent: recent.map((x) => ({ id: x.id, code: x.code, name: x.name, status: x.status, workType: x.work_type, workTypeOther: x.work_type_other, updatedAt: x.updated_at })),
     };
   });

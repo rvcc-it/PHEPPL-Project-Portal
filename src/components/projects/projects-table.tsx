@@ -16,7 +16,7 @@ import { formatDate, formatMoney, timeAgo } from "@/lib/format";
 import { TENDER_REQUIREMENT_LABEL, type TenderRequirement } from "@/lib/tender-constants";
 import type { ProjectListItem } from "@/server/services/projects";
 
-type ColId = "code" | "name" | "client" | "location" | "manager" | "status" | "start" | "expected" | "progress" | "docs" | "updated" | "source" | "type" | "requirement" | "finalised" | "cost";
+type ColId = "code" | "name" | "client" | "location" | "manager" | "status" | "start" | "expected" | "progress" | "docs" | "updated" | "source" | "type" | "requirement" | "finalised" | "cost" | "estimated";
 const COLS: { id: ColId; label: string; sort: string; locked?: boolean; detail?: boolean }[] = [
   { id: "code", label: "Project Code", sort: "code" },
   { id: "name", label: "Project Name", sort: "name", locked: true },
@@ -33,6 +33,7 @@ const COLS: { id: ColId; label: string; sort: string; locked?: boolean; detail?:
   { id: "requirement", label: "Client Requirement", sort: "requirement", detail: true },
   { id: "finalised", label: "Finalised Date", sort: "finalised", detail: true },
   { id: "cost", label: "Exp. Project Cost", sort: "cost", detail: true },
+  { id: "estimated", label: "Estimated Value", sort: "estimated", detail: true },
   { id: "updated", label: "Last Updated", sort: "updated" },
 ];
 
@@ -108,6 +109,7 @@ export function ProjectsTable({
                   {detailed && show("type") && <TableCell className="whitespace-nowrap">{p.category}</TableCell>}
                   {detailed && show("requirement") && <TableCell className="whitespace-nowrap">{p.clientRequirement ? (TENDER_REQUIREMENT_LABEL[p.clientRequirement as TenderRequirement] ?? p.clientRequirement) : <span className="text-muted-foreground">—</span>}</TableCell>}
                   {detailed && show("finalised") && <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.finalisedDate)}</TableCell>}
+                  {detailed && show("estimated") && <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(p.estimatedValue)}</TableCell>}
                   {detailed && show("cost") && <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(p.expectedCost)}</TableCell>}
                   {show("updated") && <TableCell className="whitespace-nowrap text-muted-foreground" title={formatDate(p.updatedAt)}>{timeAgo(p.updatedAt)}</TableCell>}
                   {withActions && (

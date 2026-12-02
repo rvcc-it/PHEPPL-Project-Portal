@@ -2,7 +2,7 @@ import "server-only";
 import { withUser, type Db } from "@/lib/db";
 import { NotFoundError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
-import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Department, type Holder, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
+import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Department, type Holder, type StageStatus, type StageTask, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
 import { tenderSchema } from "@/lib/tender-schema";
 import { assertPerm, type SessionUser } from "@/server/session-user";
 import { diff, logActivity, notifyUsers, permissionAudience } from "@/server/activity";
@@ -18,14 +18,22 @@ export type Tender = {
   /** when / from which department the record was last returned to Marketing */
   returnedAt: string | null;
   returnedFrom: Department | null;
+  /** status + tasks done of each department's latest action (production: only once the record was sent there) */
+  designUpdate: StageSummary;
+  productionUpdate: StageSummary | null;
 };
+export type StageSummary = { status: StageStatus; tasks: StageTask[] };
 
 const SORTS: Record<string, string> = {
   code: "t.code", name: "t.name", client: "t.client_name", location: "t.location", source: "t.source_person", type: "t.work_type",
   requirement: "t.client_requirement", start: "t.start_date", finalised: "t.finalised_date", status: "t.status", cost: "t.expected_cost",
   updated: "t.updated_at", holder: "t.current_department",
 };
-const SELECT = `select t.*, (select p.id from "proj-dashboard-projects" p where p.tender_id = t.id and p.deleted_at is null limit 1) as project_id from "proj-dashboard-tenders" t`;
+// latest action (stage) of a department: the one for the current meeting; missing row = still Pending
+const stageOf = (dept: string) => `(select jsonb_build_object('status', s.status, 'tasks', s.tasks) from "proj-dashboard-tender-stages" s
+   where s.tender_id = t.id and s.department = '${dept}' and s.stage_no = greatest(1, t.meetings_count)) as ${dept}_stage`;
+const SELECT = `select t.*, (select p.id from "proj-dashboard-projects" p where p.tender_id = t.id and p.deleted_at is null limit 1) as project_id,
+  ${stageOf("design")}, ${stageOf("production")} from "proj-dashboard-tenders" t`;
 
 function parse(raw: unknown) {
   const r = tenderSchema.safeParse(raw);
@@ -49,6 +57,11 @@ function parse(raw: unknown) {
 
 const nul = (s: string) => (s ? s : null);
 
+function summary(v: unknown): StageSummary {
+  const o = (v ?? {}) as { status?: StageStatus; tasks?: StageTask[] };
+  return { status: o.status ?? "pending", tasks: o.tasks ?? [] };
+}
+
 function map(x: Record<string, unknown>): Tender {
   return {
     id: x.id as string, code: x.code as string, name: x.name as string, location: x.location as string | null, clientName: x.client_name as string | null,
@@ -63,6 +76,8 @@ function map(x: Record<string, unknown>): Tender {
     currentDepartment: x.current_department as Holder,
     returnedAt: x.returned_at ? new Date(x.returned_at as string).toISOString() : null,
     returnedFrom: (x.returned_from as Department | null) ?? null,
+    designUpdate: summary(x.design_stage),
+    productionUpdate: x.sent_to_production_at ? summary(x.production_stage) : null,
   };
 }
 
@@ -184,7 +199,9 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
       cur.meetingsCount !== i.meetingsCount ||
       cur.meetingDates.join(",") !== i.meetingDates.join(",") ||
       cur.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(",") !== i.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(",");
-    const reopen = meetingsChanged && i.meetingsCount > 0 && i.status !== "won" && i.status !== "lost" && cur.currentDepartment !== "design";
+    // A record that has just been marked Won goes to Design, which is where it is later sent on to Production.
+    const becameWon = i.status === "won" && cur.status !== "won" && cur.currentDepartment === "marketing";
+    const reopen = becameWon || (meetingsChanged && i.meetingsCount > 0 && i.status !== "won" && i.status !== "lost" && cur.currentDepartment !== "design");
     const u = await db.query(
       `update "proj-dashboard-tenders" set name=$2, location=$3, client_name=$4, source_person=$5, work_type=$6, work_type_other=$7,
               client_requirement=$8, client_requirement_other=$9, start_date=$10, meetings_count=$11, meeting_dates=$12::jsonb, finalised_date=$13,
@@ -198,10 +215,10 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
     if (reopen) {
       await logActivity(db, user, {
         action: "tender.handoff", entityType: "tender", entityId: id, previous: { department: cur.currentDepartment }, next: { department: "design" },
-        summary: `${cur.code} – ${i.name} sent back to Design for approval ${i.meetingsCount} (meeting update)`,
+        summary: `${cur.code} – ${i.name} sent to Design (${becameWon ? "marked Won" : `meeting ${i.meetingsCount} update`})`,
       });
       await notifyUsers(db, user, await permissionAudience(db, [PERMS.designManage, PERMS.designView]), {
-        type: "tender.workflow", title: "Meeting update – Design approval needed", body: `${cur.code} – ${i.name} (meeting ${i.meetingsCount})`, link: "/design",
+        type: "tender.workflow", title: becameWon ? "Won tender – ready for Design" : "Meeting update – Design action needed", body: `${cur.code} – ${i.name}${becameWon ? "" : ` (meeting ${i.meetingsCount})`}`, link: "/design",
       });
     }
     const d = diff(comparable(cur), incoming(i));

@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { handoffAction, setStageAction } from "@/actions/departments";
-import { CornerUpLeft, Factory, MoreHorizontal, Paperclip, Pencil, PencilRuler } from "lucide-react";
+import { CornerUpLeft, Factory, Link2, MoreHorizontal, Pencil, PencilRuler } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { Pagination } from "@/components/common/pagination";
 import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
-import { FilesDialog } from "@/components/departments/files-dialog";
+import { LinksDialog } from "@/components/departments/links-dialog";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate } from "@/lib/format";
 import {
@@ -79,7 +79,7 @@ function StageCell({ record, stageNo, dept, editable }: { record: DeptRecord; st
 export function DepartmentTable({ items, total, page, pageSize, noun, canManage, dept }: { items: DeptRecord[]; total: number; page: number; pageSize: number; noun: string; canManage: boolean; dept: Department }) {
   const { update, params } = useUrlState();
   const router = useRouter();
-  const [filesFor, setFilesFor] = useState<string | null>(null);
+  const [linksFor, setLinksFor] = useState<string | null>(null);
   const [returning, setReturning] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // the row whose status / tasks are being edited
   const firstNo = (page - 1) * pageSize;
@@ -137,7 +137,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                 <SortHead id="meetings" className="whitespace-nowrap">Meetings</SortHead>
                 {Array.from({ length: maxStages }, (_, k) => <th key={k} className={plain}>{stageHeading(dept, k)}</th>)}
                 <SortHead id="status">Tender Status</SortHead>
-                <SortHead id="files" className="whitespace-nowrap">Files</SortHead>
+                <SortHead id="links" className="whitespace-nowrap">Links</SortHead>
                 <th className="w-12 px-2" aria-label="Actions" />
               </TableRow>
             </TableHeader>
@@ -161,8 +161,8 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                     ))}
                     <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[r.status]}`}>{TENDER_STATUS_LABEL[r.status]}</span></TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" onClick={() => setFilesFor(r.id)} aria-label={`Files for ${r.code}`}>
-                        <Paperclip /> {r.fileCount} {r.fileCount === 1 ? "file" : "files"}
+                      <Button variant="outline" size="sm" onClick={() => setLinksFor(r.id)} aria-label={`Links for ${r.code}`}>
+                        <Link2 /> {r.linkCount} {r.linkCount === 1 ? "link" : "links"}
                       </Button>
                     </TableCell>
                     <TableCell>
@@ -170,7 +170,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${r.code}`} />}><MoreHorizontal /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
                           {canManage && <DropdownMenuItem onClick={() => setEditing(editing === r.id ? null : r.id)}><Pencil /> {editing === r.id ? "Done editing" : "Edit"}</DropdownMenuItem>}
-                          <DropdownMenuItem onClick={() => setFilesFor(r.id)}><Paperclip /> Files</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setLinksFor(r.id)}><Link2 /> Links</DropdownMenuItem>
                           {canManage && mine && (
                             <DropdownMenuItem disabled={returning === r.id || !ready(r)} onClick={() => void giveBack(r)} title={ready(r) ? undefined : "Set the latest action to Submitted and tick the completed tasks first"}><CornerUpLeft /> Return to Marketing</DropdownMenuItem>
                           )}
@@ -188,7 +188,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
         </div>
       )}
       <Pagination total={total} page={page} pageSize={pageSize} noun="records" />
-      <FilesDialog tenderId={filesFor} dept={dept} onClose={() => setFilesFor(null)} />
+      <LinksDialog tenderId={linksFor} dept={dept} onClose={() => setLinksFor(null)} />
     </section>
   );
 }

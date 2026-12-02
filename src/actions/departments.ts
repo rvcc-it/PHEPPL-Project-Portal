@@ -1,13 +1,16 @@
 "use server";
 import { safe } from "@/server/safe-action";
-import { deleteFile, handoffRecord, listFiles, setStage } from "@/server/services/departments";
+import { addLink, deleteLink, handoffRecord, listLinks, setStage } from "@/server/services/departments";
 import type { Department } from "@/lib/tender-constants";
 
-export async function deleteTenderFileAction(fileId: string) {
-  return safe((u) => deleteFile(u, fileId));
+export async function listTenderLinksAction(tenderId: string, dept: Department) {
+  return safe((u) => listLinks(u, tenderId, dept === "production" ? "production" : "design"), { revalidate: false });
 }
-export async function listTenderFilesAction(tenderId: string, dept: Department) {
-  return safe((u) => listFiles(u, tenderId, dept === "production" ? "production" : "design"), { revalidate: false });
+export async function addTenderLinkAction(tenderId: string, dept: Department, title: string, url: string) {
+  return safe((u) => addLink(u, tenderId, dept === "production" ? "production" : "design", { title, url }));
+}
+export async function deleteTenderLinkAction(linkId: string) {
+  return safe((u) => deleteLink(u, linkId));
 }
 /** Design / Production: set the status and remarks of one approval stage (stage 1 = first meeting). */
 export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string, tasks: string[] = []) {

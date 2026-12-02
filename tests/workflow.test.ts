@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { sys, sysQuery, pool } from "./helpers";
 import { loadSessionUser, type SessionUser } from "../src/server/session-user";
 import { createTender, updateTender, getTender } from "../src/server/services/tenders";
-import { handoffRecord, listDepartment, setStage } from "../src/server/services/departments";
+import { addLink, deleteLink, handoffRecord, listDepartment, listLinks, setStage } from "../src/server/services/departments";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../src/lib/errors";
 
 const tag = `wf${Date.now()}`;
@@ -109,9 +109,8 @@ describe("Department hand-off workflow", () => {
     await rejects(handoffRecord(design, id, "production"), ConflictError, /Won/); // not Won yet
     await rejects(handoffRecord(nobody, id, "marketing"), NotFoundError); // RLS hides the record entirely
     await updateTender(marketing, id, form({ status: "won", meetingsCount: 2, meetingDates: ["2026-02-01", "2026-03-01"], meetingAmounts: ["1000", "900"] }));
-    await rejects(handoffRecord(marketing, id, "production"), ForbiddenError, /through the Design/); // only Design passes it on
-    await handoffRecord(marketing, id, "design"); // re-sent: Design's latest action starts Pending again
-    await rejects(handoffRecord(design, id, "production"), ConflictError, /Set the 2nd Action/);
+    assert.equal(await holder(id), "design", "marking a record Won sends it to Design");
+    await rejects(handoffRecord(marketing, id, "design"), ConflictError, /already with Design/);
     await setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["design", "boq"] });
     await handoffRecord(design, id, "production");
     assert.equal(await holder(id), "production");
@@ -126,6 +125,9 @@ describe("Department hand-off workflow", () => {
     assert.equal(back.currentDepartment, "marketing");
     assert.equal(back.returnedFrom, "production");
     assert.ok(back.returnedAt, "the return date is visible to Marketing");
+    assert.equal(back.designUpdate.status, "submitted", "Marketing sees Design's status");
+    assert.deepEqual(back.designUpdate.tasks, ["design", "boq"], "...and the tasks Design finished");
+    assert.equal(back.productionUpdate?.status, "submitted", "...and Production's, once the record was sent there");
   });
 
   test("tasks done are saved as a multi-select, and a re-sent record starts Pending again", async () => {
@@ -141,6 +143,21 @@ describe("Department hand-off workflow", () => {
     assert.deepEqual(again.items[0].stages[1].tasks, []);
     await setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["design"] });
     await handoffRecord(design, id, "marketing"); // leave the record with Marketing for the next test
+  });
+
+  test("Design and Production attach drive links (https only) instead of files", async () => {
+    await rejects(addLink(design, id, "design", { title: "x", url: "javascript:alert(1)" }), ValidationError);
+    await rejects(addLink(design, id, "design", { title: "x", url: "http://drive.google.com/a" }), ValidationError);
+    await rejects(addLink(marketing, id, "design", { title: "x", url: "https://drive.google.com/a" }), ForbiddenError);
+    const { id: linkId } = await addLink(design, id, "design", { title: "", url: "https://drive.google.com/drive/folders/abc" });
+    const l = await listLinks(design, id, "design");
+    assert.equal(l.links.length, 1);
+    assert.equal(l.links[0].title, "drive.google.com", "title defaults to the host");
+    assert.equal((await listLinks(production, id, "production")).links.length, 0, "links belong to one department");
+    const d = await listDepartment(design, "design", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
+    assert.equal(d.items[0].linkCount, 1);
+    await deleteLink(design, linkId);
+    assert.equal((await listLinks(design, id, "design")).links.length, 0);
   });
 
   test("the database refuses a direct change of the holder from a department user (RLS + function guard)", async () => {

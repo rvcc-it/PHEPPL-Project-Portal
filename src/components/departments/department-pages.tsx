@@ -1,4 +1,4 @@
-import { Activity, Factory, ListChecks, Paperclip, PencilRuler, Trophy } from "lucide-react";
+import { Activity, Factory, Link2, ListChecks, PencilRuler, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ForbiddenNotice } from "@/components/common/forbidden-notice";
 import { ModuleOverview } from "@/components/common/module-overview";
@@ -35,7 +35,7 @@ export async function DepartmentOverviewPage({ dept }: { dept: Department }) {
           { label: "Records", value: o.total, hint: "All records for this department", icon: ListChecks },
           { label: "Open", value: open, hint: "Not yet won or lost", icon: Activity },
           { label: "Won", value: won, hint: "Converted to projects", icon: Trophy, tone: "good" },
-          { label: "Files uploaded", value: o.files, icon: Paperclip },
+          { label: "Links added", value: o.links, icon: Link2 },
         ]}
         breakdowns={[{ title: "Records by status", rows: o.byStatus.map((s) => ({ label: TENDER_STATUS_LABEL[s.status], value: s.n, badge: TENDER_STATUS_BADGE[s.status] })) }]}
         recent={{
@@ -46,7 +46,7 @@ export async function DepartmentOverviewPage({ dept }: { dept: Department }) {
             badge: { label: TENDER_STATUS_LABEL[r.status], className: TENDER_STATUS_BADGE[r.status] },
           })),
         }}
-        links={[{ href: c.base, label: `${c.name} records`, description: "Open the list, view and upload files", icon: c.icon }]}
+        links={[{ href: c.base, label: `${c.name} records`, description: "Open the list, update actions and add drive links", icon: c.icon }]}
       />
     </>
   );
