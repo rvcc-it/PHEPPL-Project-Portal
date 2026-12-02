@@ -137,6 +137,8 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                 <SortHead id="meetings" className="whitespace-nowrap">Meetings</SortHead>
                 {Array.from({ length: maxStages }, (_, k) => <th key={k} className={plain}>{stageHeading(dept, k)}</th>)}
                 <SortHead id="status">Tender Status</SortHead>
+                <th className={plain}>Remarks</th>
+                <th className={plain}>Action Needed</th>
                 <SortHead id="links" className="whitespace-nowrap">Links</SortHead>
                 <th className="w-12 px-2" aria-label="Actions" />
               </TableRow>
@@ -160,6 +162,8 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                       </Fragment>
                     ))}
                     <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[r.status]}`}>{TENDER_STATUS_LABEL[r.status]}</span></TableCell>
+                    <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(r.remarks)}</TableCell>
+                    <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap">{dash(r.actionNeeded)}</TableCell>
                     <TableCell>
                       <Button variant="outline" size="sm" onClick={() => setLinksFor(r.id)} aria-label={`Links for ${r.code}`}>
                         <Link2 /> {r.linkCount} {r.linkCount === 1 ? "link" : "links"}

@@ -34,6 +34,7 @@ export type Stage = { stageNo: number; status: StageStatus; remarks: string | nu
 export type DeptRecord = {
   id: string; code: string; name: string; sourcePerson: string | null; workType: TenderWorkType; workTypeOther: string | null;
   startDate: string | null; finalisedDate: string | null; status: TenderStatus; linkCount: number;
+  remarks: string | null; actionNeeded: string | null;
   currentDepartment: Holder; meetingsCount: number; meetingDates: string[]; stages: Stage[];
 };
 export type DeptLink = { id: string; title: string; url: string; addedAt: string; addedBy: string | null };
@@ -72,7 +73,7 @@ export async function listDepartment(
   return withUser(user.id, async (db) => {
     const r = await db.query(
       `select t.id, t.code, t.name, t.source_person, t.work_type, t.work_type_other, t.start_date, t.finalised_date, t.status,
-              t.current_department, t.meetings_count, t.meeting_dates,
+              t.current_department, t.meetings_count, t.meeting_dates, t.remarks, t.action_needed,
               (select count(*)::int from "proj-dashboard-tender-links" l where l.tender_id = t.id and l.department = $1) as link_count,
               count(*) over()::int as total
          from "proj-dashboard-tenders" t where ${where.join(" and ")}
@@ -85,7 +86,7 @@ export async function listDepartment(
       : [];
     const items: DeptRecord[] = r.rows.map((x) => ({
       id: x.id, code: x.code, name: x.name, sourcePerson: x.source_person, workType: x.work_type, workTypeOther: x.work_type_other,
-      startDate: x.start_date, finalisedDate: x.finalised_date, status: x.status, linkCount: x.link_count,
+      startDate: x.start_date, finalisedDate: x.finalised_date, status: x.status, linkCount: x.link_count, remarks: x.remarks, actionNeeded: x.action_needed,
       currentDepartment: x.current_department, meetingsCount: x.meetings_count, meetingDates: Array.isArray(x.meeting_dates) ? x.meeting_dates : [],
       stages: fillStages(st.filter((s) => s.tender_id === x.id), x.meetings_count),
     }));
