@@ -16,7 +16,7 @@ import { LinksDialog } from "@/components/departments/links-dialog";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate } from "@/lib/format";
 import {
-  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUSES, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASKS, STAGE_TASK_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL,
+  HOLDER_BADGE, HOLDER_LABEL, STAGE_PROGRESS, STAGE_STATUSES, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASKS, STAGE_TASK_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL,
   TENDER_WORK_TYPE_LABEL, stageCount, stageHeading, type Department, type StageStatus, type StageTask,
 } from "@/lib/tender-constants";
 import type { DeptRecord } from "@/server/services/departments";
@@ -35,7 +35,7 @@ function StageCell({ record, stageNo, dept, editable }: { record: DeptRecord; st
   async function save(status: StageStatus, tasks: StageTask[]) {
     if (status === stage!.status && tasks.join() === stage!.tasks.join()) return;
     setBusy(true);
-    const r = await setStageAction(record.id, dept, stageNo, status, stage!.remarks ?? "", tasks);
+    const r = await setStageAction(record.id, dept, stageNo, status, stage!.remarks ?? "", tasks, status === "submitted" ? 100 : stage!.progress);
     setBusy(false);
     if (!r.ok) return toast.error(r.error);
     toast.success("Action updated");
@@ -72,6 +72,35 @@ function StageCell({ record, stageNo, dept, editable }: { record: DeptRecord; st
       </fieldset>
       {stage.remarks && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{stage.remarks}</p>}
       {date && <p className="text-[11px] text-muted-foreground">Meeting {formatDate(date)}</p>}
+    </div>
+  );
+}
+
+/** Work progress (0-100 %) of a record's latest action; a Submitted action is always 100 %. */
+function ProgressCell({ record, dept, editable }: { record: DeptRecord; dept: Department; editable: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const stage = record.stages[record.stages.length - 1];
+  if (!stage) return <span className="text-muted-foreground">—</span>;
+  async function save(progress: number) {
+    setBusy(true);
+    const r = await setStageAction(record.id, dept, stage.stageNo, stage.status, stage.remarks ?? "", stage.tasks, progress);
+    setBusy(false);
+    if (!r.ok) return toast.error(r.error);
+    toast.success("Work progress updated");
+    router.refresh();
+  }
+  if (editable && stage.status !== "submitted")
+    return (
+      <select aria-label={`Work progress of ${record.code}`} value={stage.progress} disabled={busy} onChange={(e) => void save(Number(e.target.value))}
+        className="h-7 w-20 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+        {STAGE_PROGRESS.map((p) => <option key={p} value={p}>{p}%</option>)}
+      </select>
+    );
+  return (
+    <div className="w-24 space-y-1">
+      <span className="text-xs font-medium tabular-nums">{stage.progress}%</span>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${stage.progress}%` }} /></div>
     </div>
   );
 }
@@ -136,6 +165,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                 <SortHead id="holder" className="whitespace-nowrap">Current Dept</SortHead>
                 <SortHead id="meetings" className="whitespace-nowrap">Meetings</SortHead>
                 {Array.from({ length: maxStages }, (_, k) => <th key={k} className={plain}>{stageHeading(dept, k)}</th>)}
+                <th className={plain}>Work Progress</th>
                 <SortHead id="status">Tender Status</SortHead>
                 <th className={plain}>Remarks</th>
                 <th className={plain}>Action Needed</th>
@@ -161,6 +191,7 @@ export function DepartmentTable({ items, total, page, pageSize, noun, canManage,
                         <TableCell>{k < n ? <StageCell record={r} stageNo={k + 1} dept={dept} editable={canManage && editing === r.id} /> : <span className="text-muted-foreground">—</span>}</TableCell>
                       </Fragment>
                     ))}
+                    <TableCell><ProgressCell record={r} dept={dept} editable={canManage && editing === r.id} /></TableCell>
                     <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[r.status]}`}>{TENDER_STATUS_LABEL[r.status]}</span></TableCell>
                     <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(r.remarks)}</TableCell>
                     <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap">{dash(r.actionNeeded)}</TableCell>

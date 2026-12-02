@@ -70,7 +70,8 @@ export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
   pending: "Pending", in_progress: "In Progress", submitted: "Submitted", changes_requested: "Changes Requested",
 };
 /** "Tasks done" checklist of a stage (any combination). */
-export const STAGE_TASKS = ["dwg_pdf", "design", "boq"] as const;
+export const STAGE_PROGRESS = [0, 25, 50, 75, 100] as const;
+export const STAGE_TASKS =["dwg_pdf", "design", "boq"] as const;
 export type StageTask = (typeof STAGE_TASKS)[number];
 export const STAGE_TASK_LABEL: Record<StageTask, string> = { dwg_pdf: "DWG & PDF", design: "Design", boq: "BOQ" };
 export const STAGE_STATUS_BADGE: Record<StageStatus, string> = {

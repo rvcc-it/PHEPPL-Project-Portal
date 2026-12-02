@@ -4,7 +4,7 @@ import { withUser, type Db, type Row } from "@/lib/db";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
 import {
-  HOLDER_LABEL, MAX_TENDER_FILE_BYTES, STAGE_STATUSES, STAGE_TASKS, STAGE_STATUS_LABEL, TENDER_FILE_EXTENSIONS, TENDER_STATUSES, stageCount, stageHeading,
+  HOLDER_LABEL, MAX_TENDER_FILE_BYTES, STAGE_PROGRESS, STAGE_STATUSES, STAGE_TASKS, STAGE_STATUS_LABEL, TENDER_FILE_EXTENSIONS, TENDER_STATUSES, stageCount, stageHeading,
   type Department, type Holder, type StageStatus, type StageTask, type TenderStatus, type TenderWorkType,
 } from "@/lib/tender-constants";
 import { getStorage } from "@/server/storage";
@@ -30,7 +30,7 @@ function assertView(u: SessionUser, d: Department) {
   if (!canViewDepartment(u, d)) throw new ForbiddenError();
 }
 
-export type Stage = { stageNo: number; status: StageStatus; remarks: string | null; tasks: StageTask[] };
+export type Stage = { stageNo: number; status: StageStatus; remarks: string | null; tasks: StageTask[]; progress: number };
 export type DeptRecord = {
   id: string; code: string; name: string; sourcePerson: string | null; workType: TenderWorkType; workTypeOther: string | null;
   startDate: string | null; finalisedDate: string | null; status: TenderStatus; linkCount: number;
@@ -49,7 +49,7 @@ const SORTS: Record<string, string> = {
 function fillStages(rows: Row[], meetings: number): Stage[] {
   return Array.from({ length: stageCount(meetings) }, (_, i) => {
     const r = rows.find((x) => x.stage_no === i + 1);
-    return { stageNo: i + 1, status: r?.status ?? "pending", remarks: r?.remarks ?? null, tasks: (r?.tasks ?? []) as StageTask[] };
+    return { stageNo: i + 1, status: r?.status ?? "pending", remarks: r?.remarks ?? null, tasks: (r?.tasks ?? []) as StageTask[], progress: r?.progress ?? 0 };
   });
 }
 
@@ -82,7 +82,7 @@ export async function listDepartment(
     );
     const ids = r.rows.map((x) => x.id as string);
     const st = ids.length
-      ? (await db.query(`select tender_id, stage_no, status, remarks, tasks from "proj-dashboard-tender-stages" where department = $1 and tender_id = any($2::uuid[])`, [dept, ids])).rows
+      ? (await db.query(`select tender_id, stage_no, status, remarks, tasks, progress from "proj-dashboard-tender-stages" where department = $1 and tender_id = any($2::uuid[])`, [dept, ids])).rows
       : [];
     const items: DeptRecord[] = r.rows.map((x) => ({
       id: x.id, code: x.code, name: x.name, sourcePerson: x.source_person, workType: x.work_type, workTypeOther: x.work_type_other,
@@ -265,30 +265,32 @@ async function notifyHolder(db: Db, user: SessionUser, to: Holder, t: { id: stri
 }
 
 /** Set the status / remarks / tasks done of one action stage (1 = first meeting). */
-export async function setStage(user: SessionUser, tenderId: string, dept: Department, stageNo: number, input: { status: string; remarks: string; tasks?: string[] }) {
+export async function setStage(user: SessionUser, tenderId: string, dept: Department, stageNo: number, input: { status: string; remarks: string; tasks?: string[]; progress?: number }) {
   if (!canManageDepartment(user, dept)) throw new ForbiddenError("You do not have permission to update this department's approvals.");
   if (!(STAGE_STATUSES as readonly string[]).includes(input.status)) throw new ValidationError("Choose a valid status.");
   const status = input.status as StageStatus;
   const remarks = input.remarks.trim().slice(0, 1000);
   if ((input.tasks ?? []).some((x) => !(STAGE_TASKS as readonly string[]).includes(x))) throw new ValidationError("Choose valid tasks.");
   const tasks = STAGE_TASKS.filter((x) => (input.tasks ?? []).includes(x)); // canonical order, no duplicates
+  if (input.progress !== undefined && !(STAGE_PROGRESS as readonly number[]).includes(input.progress)) throw new ValidationError("Choose a valid work progress.");
   return withUser(user.id, async (db) => {
     const t = await loadRecord(db, tenderId);
     if (!Number.isInteger(stageNo) || stageNo < 1 || stageNo > stageCount(t.meetings)) throw new ValidationError("That approval stage does not exist for this record.");
-    const prev = (await db.query(`select status, remarks, tasks from "proj-dashboard-tender-stages" where tender_id = $1 and department = $2 and stage_no = $3`, [tenderId, dept, stageNo])).rows[0];
+    const prev = (await db.query(`select status, remarks, tasks, progress from "proj-dashboard-tender-stages" where tender_id = $1 and department = $2 and stage_no = $3`, [tenderId, dept, stageNo])).rows[0];
+    const progress = status === "submitted" ? 100 : (input.progress ?? prev?.progress ?? 0);
     const prevStatus = (prev?.status ?? "pending") as StageStatus;
     const prevTasks = ((prev?.tasks ?? []) as string[]).join(",");
-    if (prevStatus === status && (prev?.remarks ?? "") === remarks && prevTasks === tasks.join(",")) return { id: tenderId };
+    if (prevStatus === status && (prev?.remarks ?? "") === remarks && prevTasks === tasks.join(",") && (prev?.progress ?? 0) === progress) return { id: tenderId };
     await db.query(
-      `insert into "proj-dashboard-tender-stages" (tender_id, department, stage_no, status, remarks, tasks, updated_by) values ($1,$2,$3,$4,$5,$6,$7)
-       on conflict (tender_id, department, stage_no) do update set status = excluded.status, remarks = excluded.remarks, tasks = excluded.tasks, updated_by = excluded.updated_by, updated_at = now()`,
-      [tenderId, dept, stageNo, status, remarks || null, tasks, user.id],
+      `insert into "proj-dashboard-tender-stages" (tender_id, department, stage_no, status, remarks, tasks, progress, updated_by) values ($1,$2,$3,$4,$5,$6,$8,$7)
+       on conflict (tender_id, department, stage_no) do update set status = excluded.status, remarks = excluded.remarks, tasks = excluded.tasks, progress = excluded.progress, updated_by = excluded.updated_by, updated_at = now()`,
+      [tenderId, dept, stageNo, status, remarks || null, tasks, user.id, progress],
     );
     const label = `${HOLDER_LABEL[dept]} ${stageHeading(dept, stageNo - 1)}`;
     await logActivity(db, user, {
       action: "tender.stage_update", entityType: "tender", entityId: tenderId,
       summary: `${label} of ${t.code} – ${t.name}: ${STAGE_STATUS_LABEL[status]}`,
-      previous: { status: prevStatus, remarks: prev?.remarks ?? "", tasks: prevTasks }, next: { status, remarks, tasks: tasks.join(",") },
+      previous: { status: prevStatus, remarks: prev?.remarks ?? "", tasks: prevTasks }, next: { status, remarks, tasks: tasks.join(","), progress },
     });
     if (status !== prevStatus && status !== "pending") await notifyHolder(db, user, "marketing", t, `${label}: ${STAGE_STATUS_LABEL[status]}`, remarks);
     return { id: tenderId };

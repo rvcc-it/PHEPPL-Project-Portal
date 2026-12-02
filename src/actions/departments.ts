@@ -13,8 +13,8 @@ export async function deleteTenderLinkAction(linkId: string) {
   return safe((u) => deleteLink(u, linkId));
 }
 /** Design / Production: set the status and remarks of one approval stage (stage 1 = first meeting). */
-export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string, tasks: string[] = []) {
-  return safe((u) => setStage(u, tenderId, dept === "production" ? "production" : "design", stageNo, { status, remarks, tasks }));
+export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string, tasks: string[] = [], progress?: number) {
+  return safe((u) => setStage(u, tenderId, dept === "production" ? "production" : "design", stageNo, { status, remarks, tasks, progress }));
 }
 /** Pass a record to another department (Marketing) or back to Marketing (Design / Production). */
 export async function handoffAction(tenderId: string, to: string) {
