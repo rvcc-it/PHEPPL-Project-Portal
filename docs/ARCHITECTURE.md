@@ -93,7 +93,7 @@ Every mutation writes `activity_logs` in the same transaction (user, action, pro
 `Marketing & Tender → Design → back to Marketing → (optionally) Production → back to Marketing`.
 
 * `tenders.current_department` (`marketing | design | production`) says who holds the record. Every new record starts with **Design**, whatever its type of work.
-* Each department keeps one **approval stage per meeting** (`proj-dashboard-tender-stages`: *1st Design Approval*, *2nd Design Approval* …, at least one before any meeting) with a status (Pending / In Progress / Approved / Changes Requested) and remarks. The department can only edit stages while it holds the record.
+* Each department keeps one **action stage per meeting** (`proj-dashboard-tender-stages`: *1st Action*, *2nd Action* …, at least one before any meeting) with a status (Pending / In Progress / Submitted / Changes Requested), a multi-select "tasks done" list (DWG & PDF, Design, BOQ) and remarks. Re-sending a record to a department resets its latest action to Pending. Returning a record stamps `returned_at` / `returned_from` (shown in Marketing as "Last Returned"). Migration 0014.
 * A department can return a record only after its latest stage is no longer Pending. Only Marketing can send a record to Design or Production (`sent_to_production_at` is what makes it visible to Production).
 * Adding or changing a **meeting** (count, date or quotation) in Marketing sends the record back to Design and notifies it.
 * Enforcement: RLS on the stages table, `app_tender_handoff()` (SECURITY DEFINER) is the only way to change the holder, and `tenders_select` limits Production to records sent to it. Every move and stage change is audit-logged and notifies the next department.

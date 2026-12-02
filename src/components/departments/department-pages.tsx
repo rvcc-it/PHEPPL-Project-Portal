@@ -4,7 +4,6 @@ import { ForbiddenNotice } from "@/components/common/forbidden-notice";
 import { ModuleOverview } from "@/components/common/module-overview";
 import { DepartmentTable } from "@/components/departments/department-table";
 import { requirePageUser } from "@/server/auth";
-import { PERMS, hasPerm } from "@/lib/permissions";
 import { canManageDepartment, canViewDepartment, getRecordOverview, listDepartment } from "@/server/services/departments";
 import { listParams, str, type SP } from "@/lib/search-params";
 import { TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Department } from "@/lib/tender-constants";
@@ -12,11 +11,11 @@ import { TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type 
 const COPY = {
   design: {
     name: "Design Department", base: "/design", icon: PencilRuler, noun: "design records",
-    scope: "every record from Marketing & Tender, approved stage by stage (one approval per meeting).",
+    scope: "every record from Marketing & Tender, worked stage by stage (one action per meeting).",
   },
   production: {
     name: "Production Department", base: "/production", icon: Factory, noun: "production records",
-    scope: "records Marketing & Tender has sent to Production, approved stage by stage.",
+    scope: "Won records the Design Department has sent to Production, worked stage by stage.",
   },
 } as const;
 
@@ -63,7 +62,7 @@ export async function DepartmentListPage({ dept, searchParams }: { dept: Departm
   return (
     <>
       <PageHeader title={dept === "design" ? "Design Projects" : "Production Projects"} description={`${c.name}: ${c.scope}`} />
-      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} canManage={canManageDepartment(user, dept)} canEditTender={hasPerm(user, PERMS.tenderManage)} dept={dept} />
+      <DepartmentTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} noun={c.noun} canManage={canManageDepartment(user, dept)} dept={dept} />
     </>
   );
 }

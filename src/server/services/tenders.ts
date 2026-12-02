@@ -2,7 +2,7 @@ import "server-only";
 import { withUser, type Db } from "@/lib/db";
 import { NotFoundError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
-import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Holder, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
+import { TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type Department, type Holder, type TenderRequirement, type TenderStatus, type TenderWorkType } from "@/lib/tender-constants";
 import { tenderSchema } from "@/lib/tender-schema";
 import { assertPerm, type SessionUser } from "@/server/session-user";
 import { diff, logActivity, notifyUsers, permissionAudience } from "@/server/activity";
@@ -15,6 +15,9 @@ export type Tender = {
   remarks: string | null; actionNeeded: string | null; expectedCost: string | null; updatedAt: string; projectId: string | null;
   /** who holds the record now: marketing | design | production */
   currentDepartment: Holder;
+  /** when / from which department the record was last returned to Marketing */
+  returnedAt: string | null;
+  returnedFrom: Department | null;
 };
 
 const SORTS: Record<string, string> = {
@@ -58,6 +61,8 @@ function map(x: Record<string, unknown>): Tender {
     expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), updatedAt: x.updated_at as string,
     projectId: (x.project_id as string | null) ?? null,
     currentDepartment: x.current_department as Holder,
+    returnedAt: x.returned_at ? new Date(x.returned_at as string).toISOString() : null,
+    returnedFrom: (x.returned_from as Department | null) ?? null,
   };
 }
 

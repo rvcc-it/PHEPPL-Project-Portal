@@ -31,7 +31,7 @@ function Section({ title, description, children }: { title: string; description?
 }
 
 function defaultsFor(t?: Tender): TenderInput {
-  const count = t?.meetingsCount ?? 0;
+  const count = Math.max(1, t?.meetingsCount ?? 1); // at least one meeting
   return {
     name: t?.name ?? "",
     location: t?.location ?? "",
@@ -67,7 +67,7 @@ export function TenderForm({ tender }: { tender?: Tender }) {
   const workType = watch("workType");
   const requirement = watch("clientRequirement");
   const rawCount = watch("meetingsCount");
-  const count = Number.isInteger(rawCount) ? Math.min(Math.max(rawCount, 0), MAX_TENDER_MEETINGS) : 0;
+  const count = Number.isInteger(rawCount) ? Math.min(Math.max(rawCount, 1), MAX_TENDER_MEETINGS) : 1;
 
   async function onSubmit(v: TenderInput) {
     const r = edit ? await updateTenderAction(tender!.id, v) : await createTenderAction(v);
@@ -133,8 +133,8 @@ export function TenderForm({ tender }: { tender?: Tender }) {
         <Field label="Start date" htmlFor="startDate" error={errors.startDate?.message}>
           <Input id="startDate" type="date" className={ctl} {...register("startDate")} />
         </Field>
-        <Field label="No. of meetings" htmlFor="meetingsCount" error={errors.meetingsCount?.message} hint={`0 – ${MAX_TENDER_MEETINGS}`}>
-          <Input id="meetingsCount" type="number" min={0} max={MAX_TENDER_MEETINGS} className={ctl} {...register("meetingsCount", { valueAsNumber: true })} aria-invalid={!!errors.meetingsCount} />
+        <Field label="No. of meetings" htmlFor="meetingsCount" error={errors.meetingsCount?.message} hint={`1 – ${MAX_TENDER_MEETINGS}`}>
+          <Input id="meetingsCount" type="number" min={1} max={MAX_TENDER_MEETINGS} className={ctl} {...register("meetingsCount", { valueAsNumber: true })} aria-invalid={!!errors.meetingsCount} />
         </Field>
         {Array.from({ length: count }, (_, i) => (
           <Fragment key={i}>

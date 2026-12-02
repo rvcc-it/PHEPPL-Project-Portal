@@ -10,8 +10,8 @@ export async function listTenderFilesAction(tenderId: string, dept: Department) 
   return safe((u) => listFiles(u, tenderId, dept === "production" ? "production" : "design"), { revalidate: false });
 }
 /** Design / Production: set the status and remarks of one approval stage (stage 1 = first meeting). */
-export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string) {
-  return safe((u) => setStage(u, tenderId, dept === "production" ? "production" : "design", stageNo, { status, remarks }));
+export async function setStageAction(tenderId: string, dept: Department, stageNo: number, status: string, remarks: string, tasks: string[] = []) {
+  return safe((u) => setStage(u, tenderId, dept === "production" ? "production" : "design", stageNo, { status, remarks, tasks }));
 }
 /** Pass a record to another department (Marketing) or back to Marketing (Design / Production). */
 export async function handoffAction(tenderId: string, to: string) {

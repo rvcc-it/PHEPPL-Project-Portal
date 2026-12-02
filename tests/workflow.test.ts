@@ -31,7 +31,7 @@ async function makeUser(name: string, perms: string[]): Promise<SessionUser> {
 
 const form = (over: Record<string, unknown> = {}) => ({
   name: `${tag} Tower`, location: "Riyadh", clientName: "ACME", sourcePerson: "Sam", workType: "civil_pmc", workTypeOther: "", clientRequirement: "design",
-  clientRequirementOther: "", startDate: "2026-01-10", meetingsCount: 0, meetingDates: [], meetingAmounts: [], finalisedDate: "", status: "new_lead",
+  clientRequirementOther: "", startDate: "2026-01-10", meetingsCount: 1, meetingDates: [""], meetingAmounts: [""], finalisedDate: "", status: "new_lead",
   remarks: "", actionNeeded: "", expectedCost: "", ...over,
 });
 const holder = async (id: string) => (await sysQuery(`select current_department as d from "proj-dashboard-tenders" where id = $1`, [id])).rows[0].d as string;
@@ -75,8 +75,8 @@ describe("Department hand-off workflow", () => {
   });
 
   test("Design must work on the latest approval before returning the record", async () => {
-    await rejects(handoffRecord(design, id, "marketing"), ConflictError, /Update the 1st Design Approval/);
-    await setStage(design, id, "design", 1, { status: "approved", remarks: "Drawings OK" });
+    await rejects(handoffRecord(design, id, "marketing"), ConflictError, /Set the 1st Action to Submitted/);
+    await setStage(design, id, "design", 1, { status: "submitted", remarks: "Drawings OK", tasks: ["design"] });
     await handoffRecord(design, id, "marketing");
     assert.equal(await holder(id), "marketing");
     const n = await sysQuery(`select count(*)::int as n from "proj-dashboard-notifications" where user_id = $1 and type = 'tender.workflow'`, [marketing.id]);
@@ -84,9 +84,9 @@ describe("Department hand-off workflow", () => {
   });
 
   test("Design can edit its approvals at any time, but cannot invent stages", async () => {
-    await setStage(design, id, "design", 1, { status: "approved", remarks: "Corrected while with Marketing" }); // approvals stay editable
+    await setStage(design, id, "design", 1, { status: "submitted", remarks: "Corrected while with Marketing", tasks: ["design"] }); // approvals stay editable
     await handoffRecord(marketing, id, "design");
-    await rejects(setStage(design, id, "design", 2, { status: "approved", remarks: "" }), ValidationError);
+    await rejects(setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["design"] }), ValidationError);
     await rejects(setStage(design, id, "design", 1, { status: "bogus", remarks: "" }), ValidationError);
     await handoffRecord(design, id, "marketing"); // stage 1 was already approved, so the record can go back
   });
@@ -100,27 +100,47 @@ describe("Department hand-off workflow", () => {
     const d = await listDepartment(design, "design", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
     assert.equal(d.items[0].stages.length, 2);
     assert.equal(d.items[0].stages[1].status, "pending");
-    await rejects(handoffRecord(design, id, "marketing"), ConflictError, /2nd Design Approval/);
+    await rejects(handoffRecord(design, id, "marketing"), ConflictError, /Set the 2nd Action/);
   });
 
   test("only Marketing can send a record to Production; Production then sees it and has its own approvals", async () => {
-    await setStage(design, id, "design", 2, { status: "changes_requested", remarks: "Revise the layout" });
+    await setStage(design, id, "design", 2, { status: "submitted", remarks: "Revise the layout", tasks: ["design"] });
     await handoffRecord(design, id, "marketing");
     await rejects(handoffRecord(design, id, "production"), ConflictError, /Won/); // not Won yet
     await rejects(handoffRecord(nobody, id, "marketing"), NotFoundError); // RLS hides the record entirely
     await updateTender(marketing, id, form({ status: "won", meetingsCount: 2, meetingDates: ["2026-02-01", "2026-03-01"], meetingAmounts: ["1000", "900"] }));
     await rejects(handoffRecord(marketing, id, "production"), ForbiddenError, /through the Design/); // only Design passes it on
-    await handoffRecord(marketing, id, "design");
+    await handoffRecord(marketing, id, "design"); // re-sent: Design's latest action starts Pending again
+    await rejects(handoffRecord(design, id, "production"), ConflictError, /Set the 2nd Action/);
+    await setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["design", "boq"] });
     await handoffRecord(design, id, "production");
     assert.equal(await holder(id), "production");
     const p = await listDepartment(production, "production", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
     assert.equal(p.items.length, 1);
     assert.equal(p.items[0].stages.length, 2);
-    await setStage(production, id, "production", 2, { status: "approved", remarks: "Can fabricate" });
-    await rejects(setStage(design, id, "production", 1, { status: "approved", remarks: "" }), ForbiddenError);
+    await setStage(production, id, "production", 2, { status: "submitted", remarks: "Can fabricate", tasks: ["design"] });
+    await rejects(setStage(design, id, "production", 1, { status: "submitted", remarks: "", tasks: ["design"] }), ForbiddenError);
     await handoffRecord(production, id, "marketing");
     assert.equal(await holder(id), "marketing");
-    assert.equal((await getTender(marketing, id)).currentDepartment, "marketing");
+    const back = await getTender(marketing, id);
+    assert.equal(back.currentDepartment, "marketing");
+    assert.equal(back.returnedFrom, "production");
+    assert.ok(back.returnedAt, "the return date is visible to Marketing");
+  });
+
+  test("tasks done are saved as a multi-select, and a re-sent record starts Pending again", async () => {
+    await handoffRecord(marketing, id, "design");
+    await setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["boq", "dwg_pdf"] });
+    await rejects(setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["bogus"] }), ValidationError);
+    const d = await listDepartment(design, "design", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
+    assert.deepEqual(d.items[0].stages[1].tasks, ["dwg_pdf", "boq"]);
+    await handoffRecord(design, id, "marketing");
+    await handoffRecord(marketing, id, "design");
+    const again = await listDepartment(design, "design", { q: tag, page: 1, pageSize: 10, sort: "updated", dir: "desc" });
+    assert.equal(again.items[0].stages[1].status, "pending");
+    assert.deepEqual(again.items[0].stages[1].tasks, []);
+    await setStage(design, id, "design", 2, { status: "submitted", remarks: "", tasks: ["design"] });
+    await handoffRecord(design, id, "marketing"); // leave the record with Marketing for the next test
   });
 
   test("the database refuses a direct change of the holder from a department user (RLS + function guard)", async () => {

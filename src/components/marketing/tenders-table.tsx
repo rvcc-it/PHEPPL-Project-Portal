@@ -81,6 +81,7 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <SortHead id="finalised" className="whitespace-nowrap">Finalised Date</SortHead>
                 <SortHead id="status">Status</SortHead>
                 <SortHead id="holder" className="whitespace-nowrap">Current Dept</SortHead>
+                <th className={plain}>Last Returned</th>
                 <th className={plain}>Remarks</th>
                 <th className={plain}>Action Needed</th>
                 <SortHead id="cost" className="whitespace-nowrap">Exp. Project Cost</SortHead>
@@ -112,6 +113,9 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.finalisedDate)}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TENDER_STATUS_BADGE[t.status]}`}>{TENDER_STATUS_LABEL[t.status]}</span></TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${HOLDER_BADGE[t.currentDepartment]}`}>{HOLDER_LABEL[t.currentDepartment]}</span></TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {t.returnedAt ? <>{formatDate(t.returnedAt)}<span className="block text-[11px]">from {t.returnedFrom ? HOLDER_LABEL[t.returnedFrom] : ""}</span></> : "—"}
+                  </TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(t.remarks)}</TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap">{dash(t.actionNeeded)}</TableCell>
                   <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(t.expectedCost)}</TableCell>

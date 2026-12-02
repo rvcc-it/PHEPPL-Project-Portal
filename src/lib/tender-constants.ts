@@ -64,20 +64,24 @@ export const HOLDER_BADGE: Record<Holder, string> = {
 };
 
 // ---- Approval stages: one per meeting (1st Design Approval, 2nd Design Approval, ...) ----
-export const STAGE_STATUSES = ["pending", "in_progress", "approved", "changes_requested"] as const;
+export const STAGE_STATUSES = ["pending", "in_progress", "submitted", "changes_requested"] as const;
 export type StageStatus = (typeof STAGE_STATUSES)[number];
 export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
-  pending: "Pending", in_progress: "In Progress", approved: "Approved", changes_requested: "Changes Requested",
+  pending: "Pending", in_progress: "In Progress", submitted: "Submitted", changes_requested: "Changes Requested",
 };
+/** "Tasks done" checklist of a stage (any combination). */
+export const STAGE_TASKS = ["dwg_pdf", "design", "boq"] as const;
+export type StageTask = (typeof STAGE_TASKS)[number];
+export const STAGE_TASK_LABEL: Record<StageTask, string> = { dwg_pdf: "DWG & PDF", design: "Design", boq: "BOQ" };
 export const STAGE_STATUS_BADGE: Record<StageStatus, string> = {
   pending: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
   in_progress: "bg-sky-500/10 text-sky-600 dark:text-sky-300",
-  approved: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  submitted: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
   changes_requested: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
 };
 /** Number of approval stages of a record: one per meeting, and at least one (the initial review). */
 export const stageCount = (meetings: number) => Math.max(1, meetings);
-export const stageHeading = (dept: Department, i: number) => `${ordinal(i)} ${dept === "design" ? "Design" : "Production"} Approval`;
+export const stageHeading = (_dept: Department, i: number) => `${ordinal(i)} Action`;
 
 // ---- Files attached to a record ----
 export const MAX_TENDER_FILE_BYTES = 4 * 1024 * 1024; // 4 MB: stays under the request-size limit of most hosts (Vercel: 4.5 MB)
