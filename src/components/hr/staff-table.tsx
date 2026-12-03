@@ -12,7 +12,7 @@ import { Pagination } from "@/components/common/pagination";
 import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { STAFF_STATUSES, STAFF_STATUS_BADGE, STAFF_STATUS_LABEL, ageFrom } from "@/lib/hr-constants";
 import { deleteStaffAction } from "@/actions/hr";
 import type { Staff } from "@/server/services/staff";
@@ -57,6 +57,9 @@ export function StaffTable({ items, total, page, pageSize, canManage }: { items:
                 <SortHead id="dob" className="whitespace-nowrap">Date of Birth</SortHead>
                 <TableHead>Age</TableHead>
                 <TableHead className="text-center">Assets</TableHead>
+                <SortHead id="salary" className="whitespace-nowrap">Salary</SortHead>
+                <SortHead id="expenses" className="whitespace-nowrap">Other Expenses</SortHead>
+                <SortHead id="total" className="whitespace-nowrap">Total</SortHead>
                 <SortHead id="status">Status</SortHead>
                 {canManage && <th className="w-10" aria-label="Actions" />}
               </TableRow>
@@ -76,6 +79,9 @@ export function StaffTable({ items, total, page, pageSize, canManage }: { items:
                     <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(s.dateOfBirth)}</TableCell>
                     <TableCell className="tabular-nums">{age === null ? <span className="text-muted-foreground">—</span> : age}</TableCell>
                     <TableCell className="text-center tabular-nums">{s.assetCount}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMoney(s.salary)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMoney(s.otherExpenses)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums whitespace-nowrap">{s.salary === null && s.otherExpenses === null ? "—" : formatMoney(Number(s.salary ?? 0) + Number(s.otherExpenses ?? 0))}</TableCell>
                     <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STAFF_STATUS_BADGE[s.status]}`}>{STAFF_STATUS_LABEL[s.status]}</span></TableCell>
                     {canManage && (
                       <TableCell>

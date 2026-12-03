@@ -7,6 +7,7 @@ import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatMoney } from "@/lib/format";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/common/form-field";
 import { FormSkeleton } from "@/components/common/form-skeleton";
@@ -36,10 +37,12 @@ export function StaffForm({ staff }: { staff?: Staff }) {
     resolver: zodResolver(staffSchema),
     defaultValues: {
       fullName: staff?.fullName ?? "", email: staff?.email ?? "", phone: staff?.phone ?? "", department: staff?.department ?? "", jobTitle: staff?.jobTitle ?? "",
-      joiningDate: staff?.joiningDate ?? "", dateOfBirth: staff?.dateOfBirth ?? "", status: staff?.status ?? "active", remarks: staff?.remarks ?? "",
+      joiningDate: staff?.joiningDate ?? "", dateOfBirth: staff?.dateOfBirth ?? "", salary: staff?.salary ?? "", otherExpenses: staff?.otherExpenses ?? "", status: staff?.status ?? "active", remarks: staff?.remarks ?? "",
     },
   });
   const age = ageFrom(watch("dateOfBirth"));
+  const [sal, exp] = [watch("salary"), watch("otherExpenses")];
+  const total = sal || exp ? (Number(sal) || 0) + (Number(exp) || 0) : null;
 
   async function onSubmit(v: StaffInput) {
     const r = edit ? await updateStaffAction(staff!.id, v) : await createStaffAction(v);
@@ -86,6 +89,15 @@ export function StaffForm({ staff }: { staff?: Staff }) {
         </Field>
         <Field label="Joining date" htmlFor="joiningDate" error={errors.joiningDate?.message}>
           <Input id="joiningDate" type="date" className={ctl} {...register("joiningDate")} aria-invalid={!!errors.joiningDate} />
+        </Field>
+        <Field label="Salary (INR)" htmlFor="salary" error={errors.salary?.message}>
+          <Input id="salary" inputMode="decimal" className={ctl} placeholder="0.00" {...register("salary")} aria-invalid={!!errors.salary} />
+        </Field>
+        <Field label="Other expenses (INR)" htmlFor="otherExpenses" error={errors.otherExpenses?.message}>
+          <Input id="otherExpenses" inputMode="decimal" className={ctl} placeholder="0.00" {...register("otherExpenses")} aria-invalid={!!errors.otherExpenses} />
+        </Field>
+        <Field label="Total (INR)" htmlFor="total" hint="Salary + other expenses.">
+          <Input id="total" value={total === null ? "—" : formatMoney(total)} readOnly disabled className={ctl} />
         </Field>
         <Field label="Status" htmlFor="status" required error={errors.status?.message}>
           <NativeSelect id="status" className={ctl} {...register("status")}>

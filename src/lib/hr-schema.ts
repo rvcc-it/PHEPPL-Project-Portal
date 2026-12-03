@@ -3,6 +3,7 @@ import { ASSET_CATEGORIES, ASSET_STATUSES, STAFF_STATUSES } from "@/lib/hr-const
 
 // Shared by the browser forms (React Hook Form) and the server (every action re-validates).
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").or(z.literal(""));
+const money = z.string().trim().regex(/^(\d{1,12}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)");
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const staffSchema = z
@@ -14,6 +15,8 @@ export const staffSchema = z
     jobTitle: z.string().trim().max(120),
     joiningDate: dateStr,
     dateOfBirth: dateStr,
+    salary: money,
+    otherExpenses: money,
     status: z.enum(STAFF_STATUSES),
     remarks: z.string().trim().max(2000),
   })

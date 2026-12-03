@@ -9,12 +9,12 @@ import { diff, logActivity } from "@/server/activity";
 
 export type Staff = {
   id: string; empNo: string; fullName: string; email: string | null; phone: string | null; department: string | null; jobTitle: string | null;
-  joiningDate: string | null; dateOfBirth: string | null; status: StaffStatus; remarks: string | null; assetCount: number; updatedAt: string;
+  joiningDate: string | null; dateOfBirth: string | null; status: StaffStatus; remarks: string | null; salary: string | null; otherExpenses: string | null; assetCount: number; updatedAt: string;
 };
 
 const SORTS: Record<string, string> = {
   empno: "s.emp_no", name: "s.full_name", email: "s.email", department: "s.department", title: "s.job_title", joining: "s.joining_date",
-  dob: "s.date_of_birth", status: "s.status", updated: "s.updated_at",
+  dob: "s.date_of_birth", salary: "s.salary", expenses: "s.other_expenses", total: "(coalesce(s.salary,0) + coalesce(s.other_expenses,0))", status: "s.status", updated: "s.updated_at",
 };
 const SELECT = `select s.*, (select count(*)::int from "proj-dashboard-assets" a where a.assigned_to = s.id) as asset_count from "proj-dashboard-staff" s`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,12 +35,12 @@ function map(x: Record<string, unknown>): Staff {
     id: x.id as string, empNo: x.emp_no as string, fullName: x.full_name as string, email: x.email as string | null, phone: x.phone as string | null,
     department: x.department as string | null, jobTitle: x.job_title as string | null, joiningDate: x.joining_date as string | null,
     dateOfBirth: x.date_of_birth as string | null, status: x.status as StaffStatus, remarks: x.remarks as string | null,
-    assetCount: (x.asset_count as number) ?? 0, updatedAt: x.updated_at as string,
+    salary: x.salary as string | null, otherExpenses: x.other_expenses as string | null, assetCount: (x.asset_count as number) ?? 0, updatedAt: x.updated_at as string,
   };
 }
 const comparable = (s: Staff) => ({
   fullName: s.fullName, email: s.email ?? "", phone: s.phone ?? "", department: s.department ?? "", jobTitle: s.jobTitle ?? "",
-  joiningDate: s.joiningDate ?? "", dateOfBirth: s.dateOfBirth ?? "", status: s.status, remarks: s.remarks ?? "",
+  joiningDate: s.joiningDate ?? "", dateOfBirth: s.dateOfBirth ?? "", salary: s.salary ?? "", otherExpenses: s.otherExpenses ?? "", status: s.status, remarks: s.remarks ?? "",
 });
 
 function assertView(user: SessionUser) {
@@ -103,9 +103,9 @@ export async function createStaff(user: SessionUser, raw: unknown) {
   return withUser(user.id, async (db) => {
     const empNo = await nextEmpNo(db);
     const r = await db.query(
-      `insert into "proj-dashboard-staff" (emp_no, full_name, email, phone, department, job_title, joining_date, date_of_birth, status, remarks, created_by, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11) returning id`,
-      [empNo, i.fullName, nul(i.email), nul(i.phone), nul(i.department), nul(i.jobTitle), nul(i.joiningDate), nul(i.dateOfBirth), i.status, nul(i.remarks), user.id],
+      `insert into "proj-dashboard-staff" (emp_no, full_name, email, phone, department, job_title, joining_date, date_of_birth, status, remarks, salary, other_expenses, created_by, updated_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$12,$13,$11,$11) returning id`,
+      [empNo, i.fullName, nul(i.email), nul(i.phone), nul(i.department), nul(i.jobTitle), nul(i.joiningDate), nul(i.dateOfBirth), i.status, nul(i.remarks), user.id, nul(i.salary), nul(i.otherExpenses)],
     );
     await logActivity(db, user, { action: "staff.create", entityType: "staff", entityId: r.rows[0].id, summary: `Added employee ${empNo} – ${i.fullName}`, next: i });
     return { id: r.rows[0].id as string, empNo };
@@ -120,8 +120,8 @@ export async function updateStaff(user: SessionUser, id: string, raw: unknown) {
     if (!row) throw new NotFoundError();
     const cur = map(row);
     const u = await db.query(
-      `update "proj-dashboard-staff" set full_name=$2, email=$3, phone=$4, department=$5, job_title=$6, joining_date=$7, date_of_birth=$8, status=$9, remarks=$10, updated_by=$11 where id=$1`,
-      [id, i.fullName, nul(i.email), nul(i.phone), nul(i.department), nul(i.jobTitle), nul(i.joiningDate), nul(i.dateOfBirth), i.status, nul(i.remarks), user.id],
+      `update "proj-dashboard-staff" set full_name=$2, email=$3, phone=$4, department=$5, job_title=$6, joining_date=$7, date_of_birth=$8, status=$9, remarks=$10, updated_by=$11, salary=$12, other_expenses=$13 where id=$1`,
+      [id, i.fullName, nul(i.email), nul(i.phone), nul(i.department), nul(i.jobTitle), nul(i.joiningDate), nul(i.dateOfBirth), i.status, nul(i.remarks), user.id, nul(i.salary), nul(i.otherExpenses)],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
     const d = diff(comparable(cur), i);
