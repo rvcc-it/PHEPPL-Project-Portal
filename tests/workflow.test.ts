@@ -32,7 +32,7 @@ async function makeUser(name: string, perms: string[]): Promise<SessionUser> {
 const form = (over: Record<string, unknown> = {}) => ({
   name: `${tag} Tower`, location: "Riyadh", clientName: "ACME", sourcePerson: "Sam", workType: "civil_pmc", workTypeOther: "", clientRequirement: "design",
   clientRequirementOther: "", startDate: "2026-01-10", meetingsCount: 1, meetingDates: [""], meetingAmounts: [""], finalisedDate: "", status: "new_lead",
-  remarks: "", actionNeeded: "", expectedCost: "", ...over,
+  remarks: "", actionNeeded: "", profitMargin: "", ...over,
 });
 const holder = async (id: string) => (await sysQuery(`select current_department as d from "proj-dashboard-tenders" where id = $1`, [id])).rows[0].d as string;
 const rejects = async (p: Promise<unknown>, cls: new (...a: never[]) => Error, msg?: RegExp) =>

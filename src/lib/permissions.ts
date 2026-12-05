@@ -32,6 +32,8 @@ export const PERMS = {
   designManage: "design.manage",
   productionView: "production.view",
   productionManage: "production.manage",
+  accountsView: "accounts.view",
+  accountsManage: "accounts.manage",
 } as const;
 export type PermissionCode = (typeof PERMS)[keyof typeof PERMS];
 

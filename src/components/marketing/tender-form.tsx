@@ -15,7 +15,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { tenderSchema, type TenderInput } from "@/lib/tender-schema";
 import {
-  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingLabel, profitMargin, quotationLabel,
+  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, contractValue, expectedCostFrom, meetingLabel, quotationLabel,
 } from "@/lib/tender-constants";
 import { formatMoney } from "@/lib/format";
 import { createTenderAction, updateTenderAction } from "@/actions/tenders";
@@ -50,7 +50,7 @@ function defaultsFor(t?: Tender): TenderInput {
     status: t?.status ?? "new_lead",
     remarks: t?.remarks ?? "",
     actionNeeded: t?.actionNeeded ?? "",
-    expectedCost: t?.expectedCost ? String(Number(t.expectedCost)) : "",
+    profitMargin: t?.profitMargin ?? "",
   };
 }
 
@@ -70,7 +70,7 @@ export function TenderForm({ tender }: { tender?: Tender }) {
   const rawCount = watch("meetingsCount");
   const count = Number.isInteger(rawCount) ? Math.min(Math.max(rawCount, 1), MAX_TENDER_MEETINGS) : 1;
   const contract = contractValue(watch("meetingAmounts") ?? [], count);
-  const margin = profitMargin(contract, watch("expectedCost"));
+  const cost = expectedCostFrom(contract, watch("profitMargin"));
 
   async function onSubmit(v: TenderInput) {
     const r = edit ? await updateTenderAction(tender!.id, v) : await createTenderAction(v);
@@ -127,9 +127,6 @@ export function TenderForm({ tender }: { tender?: Tender }) {
             <Input id="clientRequirementOther" className={ctl} placeholder="Type the requirement" {...register("clientRequirementOther")} aria-invalid={!!errors.clientRequirementOther} />
           </Field>
         ) : <div className="hidden sm:block" />}
-        <Field label="Exp. project cost (INR)" htmlFor="expectedCost" error={errors.expectedCost?.message} hint="Estimated value of the project.">
-          <Input id="expectedCost" className={ctl} inputMode="decimal" placeholder="0.00" {...register("expectedCost")} aria-invalid={!!errors.expectedCost} />
-        </Field>
       </Section>
 
       <Section title="Meetings & timeline" description="Set the number of meetings and a date and quotation amount appear for each one.">
@@ -155,8 +152,11 @@ export function TenderForm({ tender }: { tender?: Tender }) {
         <Field label="Contract value (INR)" htmlFor="contractValue" hint="The latest quotation amount.">
           <Input id="contractValue" value={contract === null ? "—" : formatMoney(contract)} readOnly disabled className={ctl} />
         </Field>
-        <Field label="Profit margin" htmlFor="profitMargin" hint="(Contract value − Exp. project cost) ÷ Contract value.">
-          <Input id="profitMargin" value={formatMargin(margin)} readOnly disabled className={ctl} />
+        <Field label="Profit margin (%)" htmlFor="profitMargin" error={errors.profitMargin?.message} hint="Enter the expected profit as a percentage of the contract value.">
+          <Input id="profitMargin" className={ctl} inputMode="decimal" placeholder="e.g. 12.5" {...register("profitMargin")} aria-invalid={!!errors.profitMargin} />
+        </Field>
+        <Field label="Exp. project cost (INR)" htmlFor="expectedCost" hint="Calculated: Contract value − profit margin.">
+          <Input id="expectedCost" value={cost === null ? "—" : formatMoney(cost)} readOnly disabled className={ctl} />
         </Field>
       </Section>
 

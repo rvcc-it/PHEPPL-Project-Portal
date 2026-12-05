@@ -22,7 +22,7 @@ export const tenderSchema = z
     status: z.enum(TENDER_STATUSES),
     remarks: z.string().trim().max(2000),
     actionNeeded: z.string().trim().max(2000),
-    expectedCost: z.string().trim().regex(/^(\d{1,13}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)"),
+    profitMargin: z.string().trim().regex(/^(-?\d{1,3}(\.\d{1,2})?)?$/, "Enter a percentage (max 2 decimals)"),
   })
   .superRefine((v, ctx) => {
     if (v.workType === "other" && !v.workTypeOther) ctx.addIssue({ code: "custom", path: ["workTypeOther"], message: "Please specify the type of work" });
@@ -31,6 +31,7 @@ export const tenderSchema = z
       if (v.clientName.length < 2) ctx.addIssue({ code: "custom", path: ["clientName"], message: "Client is required before a record can be marked Won" });
       if (v.location.length < 2) ctx.addIssue({ code: "custom", path: ["location"], message: "Location is required before a record can be marked Won" });
     }
+    if (v.profitMargin && Math.abs(Number(v.profitMargin)) > 100) ctx.addIssue({ code: "custom", path: ["profitMargin"], message: "Must be between -100 and 100" });
     if (v.finalisedDate && v.startDate && v.finalisedDate < v.startDate)
       ctx.addIssue({ code: "custom", path: ["finalisedDate"], message: "Must be on or after the start date" });
   });

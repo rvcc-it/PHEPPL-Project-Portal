@@ -97,9 +97,9 @@ export function contractValue(amounts: readonly string[], meetings: number): num
   }
   return null;
 }
-/** Profit margin % = (contract value - expected project cost) / contract value; null when either is missing. */
-export function profitMargin(contract: number | null, cost: string | number | null | undefined): number | null {
-  if (contract === null || contract <= 0 || cost === null || cost === undefined || cost === "") return null;
-  return ((contract - Number(cost)) / contract) * 100;
+/** Expected project cost = contract value less the profit margin (%); null when either is missing. */
+export function expectedCostFrom(contract: number | null, margin: string | number | null | undefined): number | null {
+  if (contract === null || margin === null || margin === undefined || margin === "" || Number.isNaN(Number(margin))) return null;
+  return Math.round(contract * (1 - Number(margin) / 100) * 100) / 100;
 }
-export const formatMargin = (m: number | null) => (m === null ? "—" : `${m.toFixed(1)}%`);
+export const formatMargin = (m: string | number | null | undefined) => (m === null || m === undefined || m === "" ? "—" : `${Number(m).toFixed(Number(m) % 1 === 0 ? 0 : 2)}%`);

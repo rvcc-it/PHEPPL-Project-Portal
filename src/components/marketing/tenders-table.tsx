@@ -16,7 +16,7 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingDateHeading, profitMargin, quotationHeading,
+  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingDateHeading, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
 import { handoffAction } from "@/actions/departments";
@@ -137,10 +137,10 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                   <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(t.expectedCost)}</TableCell>
                   {(() => {
                     const cv = contractValue(t.meetingAmounts, t.meetingsCount);
-                    const m = profitMargin(cv, t.expectedCost);
+                    const m = t.profitMargin;
                     return (<>
                       <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(cv)}</TableCell>
-                      <TableCell className={`text-right font-medium whitespace-nowrap tabular-nums ${m !== null && m < 0 ? "text-destructive" : ""}`}>{formatMargin(m)}</TableCell>
+                      <TableCell className={`text-right font-medium whitespace-nowrap tabular-nums ${m !== null && Number(m) < 0 ? "text-destructive" : ""}`}>{formatMargin(m)}</TableCell>
                     </>);
                   })()}
                   {canManage && (
