@@ -88,3 +88,18 @@ export const stageHeading = (_dept: Department, i: number) => `${ordinal(i)} Act
 export const MAX_TENDER_FILE_BYTES = 4 * 1024 * 1024; // 4 MB: stays under the request-size limit of most hosts (Vercel: 4.5 MB)
 export const TENDER_FILE_EXTENSIONS = ["pdf", "dwg", "dxf", "png", "jpg", "jpeg", "doc", "docx", "xls", "xlsx", "zip"] as const;
 export const TENDER_FILE_ACCEPT = TENDER_FILE_EXTENSIONS.map((e) => `.${e}`).join(",");
+
+/** Contract value = the latest (finalised) quotation amount; empty when no quotation has been entered. */
+export function contractValue(amounts: readonly string[], meetings: number): number | null {
+  for (let i = Math.min(amounts.length, meetings) - 1; i >= 0; i--) {
+    const a = amounts[i];
+    if (a !== "" && a !== undefined && a !== null && Number(a) > 0) return Number(a);
+  }
+  return null;
+}
+/** Profit margin % = (contract value - expected project cost) / contract value; null when either is missing. */
+export function profitMargin(contract: number | null, cost: string | number | null | undefined): number | null {
+  if (contract === null || contract <= 0 || cost === null || cost === undefined || cost === "") return null;
+  return ((contract - Number(cost)) / contract) * 100;
+}
+export const formatMargin = (m: number | null) => (m === null ? "—" : `${m.toFixed(1)}%`);

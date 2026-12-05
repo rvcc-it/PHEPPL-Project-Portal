@@ -15,8 +15,9 @@ import { NativeSelect } from "@/components/common/native-select";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { tenderSchema, type TenderInput } from "@/lib/tender-schema";
 import {
-  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, meetingLabel, quotationLabel,
+  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingLabel, profitMargin, quotationLabel,
 } from "@/lib/tender-constants";
+import { formatMoney } from "@/lib/format";
 import { createTenderAction, updateTenderAction } from "@/actions/tenders";
 import type { Tender } from "@/server/services/tenders";
 
@@ -68,6 +69,8 @@ export function TenderForm({ tender }: { tender?: Tender }) {
   const requirement = watch("clientRequirement");
   const rawCount = watch("meetingsCount");
   const count = Number.isInteger(rawCount) ? Math.min(Math.max(rawCount, 1), MAX_TENDER_MEETINGS) : 1;
+  const contract = contractValue(watch("meetingAmounts") ?? [], count);
+  const margin = profitMargin(contract, watch("expectedCost"));
 
   async function onSubmit(v: TenderInput) {
     const r = edit ? await updateTenderAction(tender!.id, v) : await createTenderAction(v);
@@ -148,6 +151,12 @@ export function TenderForm({ tender }: { tender?: Tender }) {
         ))}
         <Field label="Finalised date" htmlFor="finalisedDate" error={errors.finalisedDate?.message}>
           <Input id="finalisedDate" type="date" className={ctl} {...register("finalisedDate")} />
+        </Field>
+        <Field label="Contract value (INR)" htmlFor="contractValue" hint="The latest quotation amount.">
+          <Input id="contractValue" value={contract === null ? "—" : formatMoney(contract)} readOnly disabled className={ctl} />
+        </Field>
+        <Field label="Profit margin" htmlFor="profitMargin" hint="(Contract value − Exp. project cost) ÷ Contract value.">
+          <Input id="profitMargin" value={formatMargin(margin)} readOnly disabled className={ctl} />
         </Field>
       </Section>
 

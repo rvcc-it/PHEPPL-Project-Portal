@@ -16,7 +16,7 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, meetingDateHeading, quotationHeading,
+  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingDateHeading, profitMargin, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
 import { handoffAction } from "@/actions/departments";
@@ -97,6 +97,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <th className={plain}>Remarks</th>
                 <th className={plain}>Action Needed</th>
                 <SortHead id="cost" className="whitespace-nowrap">Exp. Project Cost</SortHead>
+                <th className={plain}>Contract Value</th>
+                <th className={plain}>Profit Margin</th>
                 {canManage && <th className="w-10" aria-label="Actions" />}
               </TableRow>
             </TableHeader>
@@ -133,6 +135,14 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap text-muted-foreground">{dash(t.remarks)}</TableCell>
                   <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap">{dash(t.actionNeeded)}</TableCell>
                   <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(t.expectedCost)}</TableCell>
+                  {(() => {
+                    const cv = contractValue(t.meetingAmounts, t.meetingsCount);
+                    const m = profitMargin(cv, t.expectedCost);
+                    return (<>
+                      <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(cv)}</TableCell>
+                      <TableCell className={`text-right font-medium whitespace-nowrap tabular-nums ${m !== null && m < 0 ? "text-destructive" : ""}`}>{formatMargin(m)}</TableCell>
+                    </>);
+                  })()}
                   {canManage && (
                     <TableCell>
                       <DropdownMenu>
