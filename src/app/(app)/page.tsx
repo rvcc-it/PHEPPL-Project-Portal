@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -13,13 +14,16 @@ import { getDashboard } from "@/server/services/dashboard";
 import { getFilterOptions, listProjects } from "@/server/services/projects";
 import { listSavedFilters } from "@/server/services/saved-filters";
 import { parseFilters } from "@/lib/filters";
-import { PERMS, hasPerm } from "@/lib/permissions";
+import { buildNav } from "@/components/layout/nav";
+import { PERMS, hasPerm, hasProjectAccess } from "@/lib/permissions";
 import { listParams, type SP } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePageUser();
+  // department-only roles have no project dashboard: send them to their own section
+  if (!hasProjectAccess(user)) redirect(buildNav(user)[0]?.href ?? "/notifications");
   const sp = await searchParams;
   const filters = parseFilters(new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v ? [[k, v]] : []))));
   const lp = listParams(sp, "updated");

@@ -1,4 +1,4 @@
-import { PERMS, hasPerm, type PermissionHolder } from "@/lib/permissions";
+import { PERMS, hasPerm, hasProjectAccess, type PermissionHolder } from "@/lib/permissions";
 
 export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "accounts" | "expenses" | "users" | "notifications" | "settings";
 export type NavChild = { href: string; label: string; icon: NavIcon };
@@ -7,7 +7,7 @@ export type NavItem = { href: string; label: string; icon: NavIcon; show: boolea
 
 export function buildNav(user: PermissionHolder): NavItem[] {
   const all: NavItem[] = [
-    { href: "/", label: "Overview", icon: "overview", show: true },
+    { href: "/", label: "Overview", icon: "overview", show: hasProjectAccess(user) },
     {
       href: "/marketing/overview", label: "Marketing & Tender", icon: "marketing", matches: ["/marketing"],
       show: hasPerm(user, PERMS.tenderView) || hasPerm(user, PERMS.tenderManage),
@@ -33,7 +33,7 @@ export function buildNav(user: PermissionHolder): NavItem[] {
       ],
     },
     {
-      href: "/projects/overview", label: "Projects", icon: "projects", matches: ["/projects", "/documents", "/reports"], show: true,
+      href: "/projects/overview", label: "Projects", icon: "projects", matches: ["/projects", "/documents", "/reports"], show: hasProjectAccess(user),
       children: [
         { href: "/projects/overview", label: "Overview", icon: "overview" },
         { href: "/projects", label: "Projects", icon: "projects" },

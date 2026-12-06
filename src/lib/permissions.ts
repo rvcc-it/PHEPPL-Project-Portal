@@ -39,4 +39,6 @@ export type PermissionCode = (typeof PERMS)[keyof typeof PERMS];
 
 export type PermissionHolder = { permissions: string[] };
 export const hasPerm = (u: PermissionHolder | null | undefined, code: PermissionCode) => !!u && u.permissions.includes(code);
+/** Access to the project side of the portal (dashboard, projects, documents, reports). Department-only roles have none of these. */
+export const hasProjectAccess = (u: PermissionHolder | null | undefined) => !!u && u.permissions.some((p) => /^(project|document|report|filter)\./.test(p));
 export const hasAnyPerm = (u: PermissionHolder | null | undefined, ...codes: PermissionCode[]) => codes.some((c) => hasPerm(u, c));
