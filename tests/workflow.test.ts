@@ -3,12 +3,12 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { sys, sysQuery, pool } from "./helpers";
 import { loadSessionUser, type SessionUser } from "../src/server/session-user";
-import { createTender, updateTender, getTender } from "../src/server/services/tenders";
+import { createTender, decideApproval, updateTender, getTender } from "../src/server/services/tenders";
 import { addLink, deleteLink, handoffRecord, listDepartment, listLinks, setStage } from "../src/server/services/departments";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../src/lib/errors";
 
 const tag = `wf${Date.now()}`;
-let marketing: SessionUser, design: SessionUser, production: SessionUser, nobody: SessionUser;
+let marketing: SessionUser, design: SessionUser, production: SessionUser, nobody: SessionUser, approver: SessionUser;
 const roleIds: string[] = [];
 const userIds: string[] = [];
 const tenderIds: string[] = [];
@@ -43,6 +43,7 @@ before(async () => {
   design = await makeUser("design", ["design.manage"]);
   production = await makeUser("production", ["production.manage"]);
   nobody = await makeUser("nobody", []);
+  approver = await makeUser("approver", ["tender.view", "tender.approve"]);
 });
 
 after(async () => {
@@ -166,5 +167,48 @@ describe("Department hand-off workflow", () => {
     assert.equal(r.rowCount, 0, "RLS: Design has no update policy on tenders");
     assert.equal(await holder(id), "marketing");
     await rejects(withUser(design.id, (db) => db.query(`select app_tender_handoff($1, 'production')`, [id])), ForbiddenError);
+  });
+});
+
+describe("Low profit margin needs management approval", () => {
+  let id: string;
+  const low = (over: Record<string, unknown> = {}) => form({ name: `${tag} Low margin`, clientName: "ACME", meetingAmounts: ["1000"], profitMargin: "10", ...over });
+
+  test("a record below 20% is sent to management and cannot be marked Won until approved", async () => {
+    const r = await createTender(marketing, low());
+    id = r.id;
+    tenderIds.push(id);
+    assert.equal((await getTender(marketing, id)).approvalStatus, "pending");
+    assert.equal((await getTender(marketing, id)).expectedCost, "900.00", "cost = contract value less the margin");
+    const n = await sysQuery(`select count(*)::int as n from "proj-dashboard-notifications" where user_id = $1 and type = 'tender.approval'`, [approver.id]);
+    assert.ok(n.rows[0].n >= 1, "management is notified");
+    await rejects(updateTender(marketing, id, low({ status: "won" })), ValidationError, /management approval/);
+    await rejects(createTender(marketing, low({ status: "won" })), ValidationError, /management approval/);
+  });
+
+  test("only management can decide; a rejection needs a reason; approval lets the record be Won", async () => {
+    await rejects(decideApproval(marketing, id, "approved", ""), ForbiddenError);
+    await rejects(decideApproval(approver, id, "rejected", ""), ValidationError);
+    await decideApproval(approver, id, "rejected", "Margin too thin");
+    const rej = await getTender(marketing, id);
+    assert.equal(rej.approvalStatus, "rejected");
+    assert.equal(rej.approvalRemarks, "Margin too thin");
+    await rejects(updateTender(marketing, id, low({ status: "won" })), ValidationError);
+    await updateTender(marketing, id, low({ remarks: "same numbers" })); // nothing money-related changed: the decision stays
+    assert.equal((await getTender(marketing, id)).approvalStatus, "rejected");
+    await updateTender(marketing, id, low({ profitMargin: "12" })); // a changed margin asks again
+    assert.equal((await getTender(marketing, id)).approvalStatus, "pending");
+    await decideApproval(approver, id, "approved", "OK for this client");
+    await updateTender(marketing, id, low({ profitMargin: "12", status: "won" }));
+    assert.equal((await getTender(marketing, id)).status, "won");
+  });
+
+  test("a margin of 20% or more needs no approval, and the database refuses a direct approval", async () => {
+    const ok = await createTender(marketing, low({ name: `${tag} Fine margin`, profitMargin: "20" }));
+    tenderIds.push(ok.id);
+    assert.equal((await getTender(marketing, ok.id)).approvalStatus, null);
+    await rejects(decideApproval(approver, ok.id, "approved", ""), ValidationError);
+    const { withUser } = await import("../src/lib/db");
+    await rejects(withUser(marketing.id, (db) => db.query(`update "proj-dashboard-tenders" set approval_status = 'approved' where id = $1`, [ok.id])), ForbiddenError);
   });
 });

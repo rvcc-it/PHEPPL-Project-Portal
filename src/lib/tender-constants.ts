@@ -103,3 +103,16 @@ export function expectedCostFrom(contract: number | null, margin: string | numbe
   return Math.round(contract * (1 - Number(margin) / 100) * 100) / 100;
 }
 export const formatMargin = (m: string | number | null | undefined) => (m === null || m === undefined || m === "" ? "—" : `${Number(m).toFixed(Number(m) % 1 === 0 ? 0 : 2)}%`);
+
+/** A profit margin below this (%) needs management approval before the record can be marked Won. */
+export const MIN_PROFIT_MARGIN = 20;
+export const needsApproval = (margin: string | number | null | undefined) =>
+  margin !== null && margin !== undefined && margin !== "" && !Number.isNaN(Number(margin)) && Number(margin) < MIN_PROFIT_MARGIN;
+export const APPROVAL_STATUSES = ["pending", "approved", "rejected"] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+export const APPROVAL_LABEL: Record<ApprovalStatus, string> = { pending: "Approval pending", approved: "Approved", rejected: "Rejected" };
+export const APPROVAL_BADGE: Record<ApprovalStatus, string> = {
+  pending: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
+  approved: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  rejected: "bg-red-500/10 text-red-600 dark:text-red-300",
+};

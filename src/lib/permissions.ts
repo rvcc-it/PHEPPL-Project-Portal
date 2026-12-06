@@ -26,6 +26,7 @@ export const PERMS = {
   filterSave: "filter.save",
   tenderView: "tender.view",
   tenderManage: "tender.manage",
+  tenderApprove: "tender.approve",
   hrView: "hr.view",
   hrManage: "hr.manage",
   designView: "design.view",

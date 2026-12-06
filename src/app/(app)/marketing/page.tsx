@@ -19,7 +19,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Marketing & Tender" description="Track leads and tenders from first contact to the final decision." />
-      <TendersTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} canManage={canManage} />
+      <TendersTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} canManage={canManage} canApprove={hasPerm(user, PERMS.tenderApprove)} />
     </>
   );
 }

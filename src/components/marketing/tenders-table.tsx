@@ -1,13 +1,14 @@
 "use client";
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Megaphone, MoreHorizontal, Pencil, PencilRuler, Plus, Trash2 } from "lucide-react";
+import { FolderKanban, Megaphone, ShieldCheck, MoreHorizontal, Pencil, PencilRuler, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { ApprovalDialog } from "@/components/marketing/approval-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { NativeSelect } from "@/components/common/native-select";
 import { Pagination } from "@/components/common/pagination";
@@ -16,7 +17,7 @@ import { SortHead } from "@/components/common/sort-head";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
-  HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingDateHeading, quotationHeading,
+  APPROVAL_BADGE, APPROVAL_LABEL, HOLDER_BADGE, HOLDER_LABEL, STAGE_STATUS_BADGE, STAGE_STATUS_LABEL, STAGE_TASK_LABEL, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, contractValue, formatMargin, meetingDateHeading, quotationHeading,
 } from "@/lib/tender-constants";
 import { deleteTenderAction } from "@/actions/tenders";
 import { handoffAction } from "@/actions/departments";
@@ -35,7 +36,7 @@ function StageSummaryCell({ s }: { s: StageSummary }) {
   );
 }
 
-export function TendersTable({ items, total, page, pageSize, canManage }: { items: Tender[]; total: number; page: number; pageSize: number; canManage: boolean }) {
+export function TendersTable({ items, total, page, pageSize, canManage, canApprove = false }: { items: Tender[]; total: number; page: number; pageSize: number; canManage: boolean; canApprove?: boolean }) {
   const { update, params } = useUrlState();
   const router = useRouter();
   async function sendTo(t: Tender, to: "design" | "production") {
@@ -45,6 +46,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
     router.refresh();
   }
   const [deleting, setDeleting] = useState<Tender | null>(null);
+  const [reviewing, setReviewing] = useState<Tender | null>(null);
+  const hasMenu = canManage || canApprove;
   const firstNo = (page - 1) * pageSize;
   // one date + quotation column pair per meeting, up to the most meetings any listed record has
   const maxMeetings = items.reduce((m, t) => Math.max(m, t.meetingsCount), 0);
@@ -99,7 +102,8 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                 <SortHead id="cost" className="whitespace-nowrap">Exp. Project Cost</SortHead>
                 <th className={plain}>Contract Value</th>
                 <th className={plain}>Profit Margin</th>
-                {canManage && <th className="w-10" aria-label="Actions" />}
+                <th className={plain}>Mgmt Approval</th>
+                {hasMenu && <th className="w-10" aria-label="Actions" />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -143,16 +147,22 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
                       <TableCell className={`text-right font-medium whitespace-nowrap tabular-nums ${m !== null && Number(m) < 0 ? "text-destructive" : ""}`}>{formatMargin(m)}</TableCell>
                     </>);
                   })()}
-                  {canManage && (
+                  <TableCell>
+                    {t.approvalStatus ? (
+                      <button type="button" onClick={() => setReviewing(t)} title="Open approval details" className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${APPROVAL_BADGE[t.approvalStatus]}`}>{APPROVAL_LABEL[t.approvalStatus]}</button>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  {hasMenu && (
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${t.code}`} />}><MoreHorizontal /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
-                          <DropdownMenuItem render={<Link href={`/marketing/${t.id}/edit`} />}><Pencil /> Edit</DropdownMenuItem>
-                          {t.projectId && <DropdownMenuItem render={<Link href={`/projects/${t.projectId}`} />}><FolderKanban /> View project</DropdownMenuItem>}
-                          {t.currentDepartment !== "design" && <DropdownMenuItem onClick={() => void sendTo(t, "design")}><PencilRuler /> Send to Design</DropdownMenuItem>}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}><Trash2 /> Delete</DropdownMenuItem>
+                          {t.approvalStatus && <DropdownMenuItem onClick={() => setReviewing(t)}><ShieldCheck /> {canApprove ? "Review approval" : "Approval details"}</DropdownMenuItem>}
+                          {canManage && <DropdownMenuItem render={<Link href={`/marketing/${t.id}/edit`} />}><Pencil /> Edit</DropdownMenuItem>}
+                          {canManage && t.projectId && <DropdownMenuItem render={<Link href={`/projects/${t.projectId}`} />}><FolderKanban /> View project</DropdownMenuItem>}
+                          {canManage && t.currentDepartment !== "design" && <DropdownMenuItem onClick={() => void sendTo(t, "design")}><PencilRuler /> Send to Design</DropdownMenuItem>}
+                          {canManage && <><DropdownMenuSeparator />
+                          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}><Trash2 /> Delete</DropdownMenuItem></>}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -165,6 +175,7 @@ export function TendersTable({ items, total, page, pageSize, canManage }: { item
       )}
       <Pagination total={total} page={page} pageSize={pageSize} noun="records" />
 
+      <ApprovalDialog tender={reviewing} canDecide={canApprove} onClose={() => setReviewing(null)} />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

@@ -15,7 +15,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { tenderSchema, type TenderInput } from "@/lib/tender-schema";
 import {
-  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, contractValue, expectedCostFrom, meetingLabel, quotationLabel,
+  MAX_TENDER_MEETINGS, TENDER_REQUIREMENTS, TENDER_REQUIREMENT_LABEL, TENDER_STATUSES, TENDER_STATUS_LABEL, TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, APPROVAL_BADGE, APPROVAL_LABEL, MIN_PROFIT_MARGIN, contractValue, expectedCostFrom, meetingLabel, needsApproval, quotationLabel,
 } from "@/lib/tender-constants";
 import { formatMoney } from "@/lib/format";
 import { createTenderAction, updateTenderAction } from "@/actions/tenders";
@@ -70,7 +70,10 @@ export function TenderForm({ tender }: { tender?: Tender }) {
   const rawCount = watch("meetingsCount");
   const count = Number.isInteger(rawCount) ? Math.min(Math.max(rawCount, 1), MAX_TENDER_MEETINGS) : 1;
   const contract = contractValue(watch("meetingAmounts") ?? [], count);
-  const cost = expectedCostFrom(contract, watch("profitMargin"));
+  const marginValue = watch("profitMargin");
+  const cost = expectedCostFrom(contract, marginValue);
+  const lowMargin = needsApproval(marginValue);
+  const marginChanged = (tender?.profitMargin ?? "") !== (marginValue === "" ? "" : String(Number(marginValue))) || Number(tender?.expectedCost ?? 0) !== Number(cost ?? 0);
 
   async function onSubmit(v: TenderInput) {
     const r = edit ? await updateTenderAction(tender!.id, v) : await createTenderAction(v);
@@ -158,6 +161,15 @@ export function TenderForm({ tender }: { tender?: Tender }) {
         <Field label="Exp. project cost (INR)" htmlFor="expectedCost" hint="Calculated: Contract value − profit margin.">
           <Input id="expectedCost" value={cost === null ? "—" : formatMoney(cost)} readOnly disabled className={ctl} />
         </Field>
+        {lowMargin && (
+          <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm sm:col-span-2">
+            <p className="font-medium">Management approval required</p>
+            <p className="mt-0.5 text-muted-foreground">The profit margin is below {MIN_PROFIT_MARGIN}%. When you save, the record is sent to management for approval, and it can only be marked Won once it is approved.</p>
+            {tender?.approvalStatus && !marginChanged && (
+              <p className="mt-2">Current status: <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${APPROVAL_BADGE[tender.approvalStatus]}`}>{APPROVAL_LABEL[tender.approvalStatus]}</span>{tender.approvalBy ? <span className="ml-2 text-xs text-muted-foreground">by {tender.approvalBy}</span> : null}{tender.approvalRemarks ? <span className="mt-1 block whitespace-pre-wrap text-xs text-muted-foreground">{tender.approvalRemarks}</span> : null}</p>
+            )}
+          </div>
+        )}
       </Section>
 
       <Section title="Status & follow-up">
