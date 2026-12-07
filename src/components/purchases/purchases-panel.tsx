@@ -1,0 +1,140 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Loader2, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Field } from "@/components/common/form-field";
+import { NativeSelect } from "@/components/common/native-select";
+import { formatDate, formatMoney } from "@/lib/format";
+import { PURCHASE_STATUSES, PURCHASE_STATUS_BADGE, PURCHASE_STATUS_LABEL, purchaseHeading } from "@/lib/purchases-constants";
+import { purchaseSchema, type PurchaseInput } from "@/lib/purchases-schema";
+import { createPurchaseAction, deletePurchaseAction, listProjectPurchasesAction, updatePurchaseAction } from "@/actions/purchases";
+import type { Purchase } from "@/server/services/purchases";
+
+type Loaded = { code: string; name: string; won: boolean; canManage: boolean; purchases: Purchase[]; total: number };
+
+function PurchaseForm({ projectId, purchase, nextNo, onDone, onCancel }: { projectId: string; purchase: Purchase | null; nextNo: number; onDone: () => void; onCancel: () => void }) {
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<PurchaseInput>({
+    resolver: zodResolver(purchaseSchema),
+    defaultValues: purchase
+      ? { purchaseDate: purchase.date ?? "", supplier: purchase.supplier ?? "", description: purchase.description, amount: String(Number(purchase.amount)), status: purchase.status, remarks: purchase.remarks ?? "" }
+      : { purchaseDate: new Date().toISOString().slice(0, 10), supplier: "", description: "", amount: "", status: "planned", remarks: "" },
+  });
+  async function onSubmit(v: PurchaseInput) {
+    const r = purchase ? await updatePurchaseAction(purchase.id, v) : await createPurchaseAction(projectId, v);
+    if (!r.ok) {
+      Object.entries(r.fieldErrors ?? {}).forEach(([k, m]) => setError(k as keyof PurchaseInput, { message: m }));
+      return toast.error(r.error);
+    }
+    toast.success(purchase ? "Purchase updated" : "Purchase added");
+    onDone();
+  }
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-3 rounded-lg border border-dashed p-4">
+      <p className="text-sm font-medium">{purchase ? `Edit ${purchaseHeading(purchase.no)}` : `Add ${purchaseHeading(nextNo)}`}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Purchase date" htmlFor="pdate" error={errors.purchaseDate?.message}><Input id="pdate" type="date" {...register("purchaseDate")} /></Field>
+        <Field label="Status" htmlFor="pstatus" required error={errors.status?.message}>
+          <NativeSelect id="pstatus" {...register("status")}>{PURCHASE_STATUSES.map((s) => <option key={s} value={s}>{PURCHASE_STATUS_LABEL[s]}</option>)}</NativeSelect>
+        </Field>
+        <Field label="Supplier" htmlFor="psupplier" error={errors.supplier?.message}><Input id="psupplier" maxLength={200} {...register("supplier")} /></Field>
+        <Field label="Amount (INR)" htmlFor="pamount" required error={errors.amount?.message}><Input id="pamount" inputMode="decimal" placeholder="0.00" {...register("amount")} aria-invalid={!!errors.amount} /></Field>
+      </div>
+      <Field label="What was purchased" htmlFor="pdesc" required error={errors.description?.message}><Input id="pdesc" maxLength={500} placeholder="e.g. Steel plates, bolts and fasteners" {...register("description")} aria-invalid={!!errors.description} /></Field>
+      <Field label="Remarks" htmlFor="premarks" error={errors.remarks?.message}><Textarea id="premarks" rows={2} {...register("remarks")} /></Field>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
+        <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />} {purchase ? "Save changes" : "Add purchase"}</Button>
+      </div>
+    </form>
+  );
+}
+
+/** All purchases of one Won project: list, and (with manage permission) add / edit / delete. Used in the Purchases section and on the project page. */
+export function PurchasesPanel({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const [result, setResult] = useState<{ id: string; data?: Loaded; error?: string } | null>(null);
+  const [form, setForm] = useState<Purchase | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Purchase | null>(null);
+  const data = result?.id === projectId ? (result.data ?? null) : null;
+  const error = result?.id === projectId ? (result.error ?? null) : null;
+
+  const load = useCallback(async () => {
+    const r = await listProjectPurchasesAction(projectId);
+    setResult(r.ok ? { id: projectId, data: r.data as Loaded } : { id: projectId, error: r.error });
+  }, [projectId]);
+
+  useEffect(() => {
+    let live = true;
+    void listProjectPurchasesAction(projectId).then((r) => {
+      if (live) setResult(r.ok ? { id: projectId, data: r.data as Loaded } : { id: projectId, error: r.error });
+    });
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  const changed = async () => {
+    setForm(null);
+    await load();
+    router.refresh();
+  };
+
+  if (error) return <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>;
+  if (!data) return <div className="grid place-items-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
+  const nextNo = (data.purchases[data.purchases.length - 1]?.no ?? 0) + 1;
+
+  return (
+    <div className="grid gap-4">
+      {!data.won && <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">Purchases are recorded on Won projects only.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{data.purchases.length} {data.purchases.length === 1 ? "purchase" : "purchases"} · total <b className="text-foreground tabular-nums">{formatMoney(data.total)}</b></p>
+        {data.canManage && form === null && <Button onClick={() => setForm("new")}><Plus /> Add {purchaseHeading(nextNo)}</Button>}
+      </div>
+      {data.canManage && form !== null && (
+        <PurchaseForm key={form === "new" ? "new" : form.id} projectId={projectId} purchase={form === "new" ? null : form} nextNo={nextNo} onDone={() => void changed()} onCancel={() => setForm(null)} />
+      )}
+      {data.purchases.length === 0 ? (
+        <div className="grid place-items-center gap-1 rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground"><ShoppingCart className="size-6" /> No purchases recorded yet.</div>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {data.purchases.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-start gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">{purchaseHeading(p.no)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PURCHASE_STATUS_BADGE[p.status]}`}>{PURCHASE_STATUS_LABEL[p.status]}</span>
+                </div>
+                <p className="mt-1 text-sm">{p.description}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{[p.supplier, p.date ? formatDate(p.date) : null].filter(Boolean).join(" · ") || "—"}</p>
+                {p.remarks && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{p.remarks}</p>}
+              </div>
+              <p className="text-sm font-semibold tabular-nums">{formatMoney(p.amount)}</p>
+              {data.canManage && (
+                <div className="flex">
+                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${purchaseHeading(p.no)}`} onClick={() => setForm(p)}><Pencil /></Button>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Delete ${purchaseHeading(p.no)}`} onClick={() => setDeleting(p)}><Trash2 className="text-destructive" /></Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title="Delete purchase?"
+        description={<><b>{deleting ? purchaseHeading(deleting.no) : ""}</b> – {deleting?.description} will be deleted and the remaining purchases renumbered.</>}
+        successMessage="Purchase deleted"
+        onConfirm={() => deletePurchaseAction(deleting!.id)}
+        onSuccess={() => void changed()}
+      />
+    </div>
+  );
+}

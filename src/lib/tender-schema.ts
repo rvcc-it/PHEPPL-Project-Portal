@@ -14,6 +14,7 @@ export const tenderSchema = z
     workTypeOther: z.string().trim().max(120),
     clientRequirement: z.enum(TENDER_REQUIREMENTS, "Select the client requirement"),
     clientRequirementOther: z.string().trim().max(120),
+    quotationRefNo: z.string().trim().max(100),
     startDate: dateStr,
     meetingsCount: z.number("Enter a number").int("Whole numbers only").min(1, "At least 1 meeting").max(MAX_TENDER_MEETINGS, `Maximum ${MAX_TENDER_MEETINGS}`),
     meetingDates: z.array(dateStr).max(MAX_TENDER_MEETINGS),

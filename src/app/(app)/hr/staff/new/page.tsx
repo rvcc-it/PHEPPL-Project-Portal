@@ -12,7 +12,7 @@ export default async function NewStaffPage() {
   if (!hasPerm(user, PERMS.hrManage)) return <ForbiddenNotice message="You do not have permission to add employees." />;
   return (
     <>
-      <PageHeader title="Add employee" description="The employee number (EMP-001) is generated automatically when you save." />
+      <PageHeader title="Add employee" description="The employee number (PHEPPL-001) is generated automatically when you save." />
       <StaffForm />
     </>
   );

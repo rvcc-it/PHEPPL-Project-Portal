@@ -34,7 +34,7 @@ delete from "proj-dashboard-company-expenses";
 -- Notifications refer to the records deleted above (remove this line to keep them)
 delete from "proj-dashboard-notifications";
 
--- Start project numbering again from 1 (tender PHEPPL-yy-001 and employee EMP-001 numbers restart by themselves)
+-- Start project numbering again from 1 (tender PHEPPL-yy-001 and employee PHEPPL-001 numbers restart by themselves)
 alter sequence project_code_seq restart with 1;
 
 -- Check the result before committing: every count below should be 0

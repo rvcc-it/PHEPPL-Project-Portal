@@ -12,7 +12,7 @@ export type Tender = {
   id: string; code: string; name: string; location: string | null; clientName: string | null; sourcePerson: string | null;
   workType: TenderWorkType; workTypeOther: string | null; clientRequirement: TenderRequirement; clientRequirementOther: string | null;
   startDate: string | null; meetingsCount: number; meetingDates: string[]; meetingAmounts: string[]; finalisedDate: string | null; status: TenderStatus;
-  remarks: string | null; actionNeeded: string | null; expectedCost: string | null; profitMargin: string | null;
+  remarks: string | null; actionNeeded: string | null; expectedCost: string | null; profitMargin: string | null; quotationRefNo: string | null;
   approvalStatus: ApprovalStatus | null; approvalBy: string | null; approvalAt: string | null; approvalRemarks: string | null; updatedAt: string; projectId: string | null;
   /** who holds the record now: marketing | design | production */
   currentDepartment: Holder;
@@ -26,7 +26,7 @@ export type Tender = {
 export type StageSummary = { status: StageStatus; tasks: StageTask[] };
 
 const SORTS: Record<string, string> = {
-  code: "t.code", name: "t.name", client: "t.client_name", location: "t.location", source: "t.source_person", type: "t.work_type",
+  code: "t.code", name: "t.name", client: "t.client_name", location: "t.location", source: "t.source_person", quotation: "t.quotation_ref_no", type: "t.work_type",
   requirement: "t.client_requirement", start: "t.start_date", finalised: "t.finalised_date", status: "t.status", cost: "t.expected_cost",
   updated: "t.updated_at", holder: "t.current_department",
 };
@@ -75,6 +75,7 @@ function map(x: Record<string, unknown>): Tender {
     meetingAmounts: Array.isArray(x.meeting_amounts) ? (x.meeting_amounts as string[]) : [], finalisedDate: x.finalised_date as string | null,
     status: x.status as TenderStatus, remarks: x.remarks as string | null, actionNeeded: x.action_needed as string | null,
     expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost),
+    quotationRefNo: (x.quotation_ref_no as string | null) ?? null,
     profitMargin: x.profit_margin === null || x.profit_margin === undefined ? null : String(Number(x.profit_margin)),
     approvalStatus: (x.approval_status as ApprovalStatus | null) ?? null, approvalBy: (x.approval_by_name as string | null) ?? null,
     approvalAt: x.approval_at ? new Date(x.approval_at as string).toISOString() : null, approvalRemarks: (x.approval_remarks as string | null) ?? null, updatedAt: x.updated_at as string,
@@ -91,7 +92,7 @@ function map(x: Record<string, unknown>): Tender {
 function comparable(t: Tender) {
   return {
     name: t.name, location: t.location ?? "", clientName: t.clientName ?? "", sourcePerson: t.sourcePerson ?? "", workType: t.workType,
-    workTypeOther: t.workTypeOther ?? "", clientRequirement: t.clientRequirement, clientRequirementOther: t.clientRequirementOther ?? "",
+    workTypeOther: t.workTypeOther ?? "", clientRequirement: t.clientRequirement, clientRequirementOther: t.clientRequirementOther ?? "", quotationRefNo: t.quotationRefNo ?? "",
     startDate: t.startDate ?? "", meetingsCount: t.meetingsCount, meetingDates: t.meetingDates.join(", "), meetingAmounts: t.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(", "), finalisedDate: t.finalisedDate ?? "",
     status: t.status, remarks: t.remarks ?? "", actionNeeded: t.actionNeeded ?? "", expectedCost: t.expectedCost === null ? "" : String(Number(t.expectedCost)), profitMargin: t.profitMargin ?? "",
   };
@@ -99,7 +100,7 @@ function comparable(t: Tender) {
 function incoming(i: ReturnType<typeof parse>) {
   return {
     name: i.name, location: i.location, clientName: i.clientName, sourcePerson: i.sourcePerson, workType: i.workType, workTypeOther: i.workTypeOther,
-    clientRequirement: i.clientRequirement, clientRequirementOther: i.clientRequirementOther, startDate: i.startDate, meetingsCount: i.meetingsCount,
+    clientRequirement: i.clientRequirement, clientRequirementOther: i.clientRequirementOther, quotationRefNo: i.quotationRefNo, startDate: i.startDate, meetingsCount: i.meetingsCount,
     meetingDates: i.meetingDates.join(", "), meetingAmounts: i.meetingAmounts.map((a) => (a === "" ? "" : String(Number(a)))).join(", "), finalisedDate: i.finalisedDate, status: i.status, remarks: i.remarks, actionNeeded: i.actionNeeded,
     expectedCost: i.expectedCost === "" ? "" : String(Number(i.expectedCost)), profitMargin: i.profitMargin === "" ? "" : String(Number(i.profitMargin)),
   };
@@ -117,7 +118,7 @@ export async function listTenders(user: SessionUser, opts: { q?: string; status?
   if (q) {
     params.push(`%${q.replace(/[%_\\]/g, "\\$&")}%`);
     const p = `$${params.length}`;
-    where.push(`(t.code ilike ${p} or t.name ilike ${p} or t.client_name ilike ${p} or t.location ilike ${p} or t.source_person ilike ${p})`);
+    where.push(`(t.code ilike ${p} or t.name ilike ${p} or t.client_name ilike ${p} or t.location ilike ${p} or t.source_person ilike ${p} or t.quotation_ref_no ilike ${p})`);
   }
   if (opts.status && (TENDER_STATUSES as readonly string[]).includes(opts.status)) {
     params.push(opts.status);
@@ -179,11 +180,11 @@ export async function createTender(user: SessionUser, raw: unknown) {
     const code = await nextCode(db);
     const r = await db.query(
       `insert into "proj-dashboard-tenders" (code, name, location, client_name, source_person, work_type, work_type_other, client_requirement, client_requirement_other,
-                                             start_date, meetings_count, meeting_dates, finalised_date, status, remarks, action_needed, expected_cost, created_by, updated_by, meeting_amounts, profit_margin, approval_status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$18,$19::jsonb,$20,$21) returning id`,
+                                             start_date, meetings_count, meeting_dates, finalised_date, status, remarks, action_needed, expected_cost, created_by, updated_by, meeting_amounts, profit_margin, approval_status, quotation_ref_no)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$18,$19::jsonb,$20,$21,$22) returning id`,
       [code, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), i.clientRequirement, nul(i.clientRequirementOther),
        nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id,
-       JSON.stringify(i.meetingAmounts), nul(i.profitMargin), low ? "pending" : null],
+       JSON.stringify(i.meetingAmounts), nul(i.profitMargin), low ? "pending" : null, nul(i.quotationRefNo)],
     );
     const id = r.rows[0].id as string;
     await logActivity(db, user, { action: "tender.create", entityType: "tender", entityId: id, summary: `Created tender ${code} – ${i.name}`, next: incoming(i) });
@@ -224,10 +225,10 @@ export async function updateTender(user: SessionUser, id: string, raw: unknown) 
               approval_status=$22,
               approval_by = case when approval_status is not distinct from $22 then approval_by end,
               approval_at = case when approval_status is not distinct from $22 then approval_at end,
-              approval_remarks = case when approval_status is not distinct from $22 then approval_remarks end where id=$1`,
+              approval_remarks = case when approval_status is not distinct from $22 then approval_remarks end, quotation_ref_no=$23 where id=$1`,
       [id, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), i.clientRequirement, nul(i.clientRequirementOther),
        nul(i.startDate), i.meetingsCount, JSON.stringify(i.meetingDates), nul(i.finalisedDate), i.status, nul(i.remarks), nul(i.actionNeeded), nul(i.expectedCost), user.id,
-       JSON.stringify(i.meetingAmounts), reopen, nul(i.profitMargin), approval],
+       JSON.stringify(i.meetingAmounts), reopen, nul(i.profitMargin), approval, nul(i.quotationRefNo)],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
     if (reopen) {

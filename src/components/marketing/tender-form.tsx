@@ -42,6 +42,7 @@ function defaultsFor(t?: Tender): TenderInput {
     workTypeOther: t?.workTypeOther ?? "",
     clientRequirement: t?.clientRequirement ?? "design",
     clientRequirementOther: t?.clientRequirementOther ?? "",
+    quotationRefNo: t?.quotationRefNo ?? "",
     startDate: t?.startDate ?? "",
     meetingsCount: count,
     meetingDates: Array.from({ length: count }, (_, i) => t?.meetingDates[i] ?? ""),
@@ -130,6 +131,9 @@ export function TenderForm({ tender }: { tender?: Tender }) {
             <Input id="clientRequirementOther" className={ctl} placeholder="Type the requirement" {...register("clientRequirementOther")} aria-invalid={!!errors.clientRequirementOther} />
           </Field>
         ) : <div className="hidden sm:block" />}
+        <Field label="Quotation ref no" htmlFor="quotationRefNo" error={errors.quotationRefNo?.message}>
+          <Input id="quotationRefNo" className={ctl} placeholder="e.g. PHEPPL/QTN/26/001" {...register("quotationRefNo")} />
+        </Field>
       </Section>
 
       <Section title="Meetings & timeline" description="Set the number of meetings and a date and quotation amount appear for each one.">

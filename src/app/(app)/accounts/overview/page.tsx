@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarDays, CalendarRange, Receipt, TrendingUp, UsersRound, Wallet } from "lucide-react";
+import { CalendarDays, CalendarRange, Receipt, ShoppingCart, TrendingUp, UsersRound, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ForbiddenNotice } from "@/components/common/forbidden-notice";
 import { ModuleOverview, type OverviewStat } from "@/components/common/module-overview";
@@ -23,24 +23,29 @@ export default async function AccountsOverviewPage() {
     },
     { label: "Last month's expenses", value: formatMoney(o.lastMonth), icon: CalendarDays },
     { label: "Year to date", value: formatMoney(o.ytd), hint: "Expenses entered since January", icon: CalendarRange },
+    { label: "Purchase expenses (this month)", value: formatMoney(o.purchases.month), hint: `All purchases ${formatMoney(o.purchases.spend)} · to be paid ${formatMoney(o.purchases.due)}`, icon: ShoppingCart },
     ...(o.payroll !== null
-      ? [{ label: "Monthly payroll", value: formatMoney(o.payroll), hint: `Total company cost this month: ${formatMoney(o.payroll + o.thisMonth)}`, icon: UsersRound } satisfies OverviewStat]
+      ? [{ label: "Monthly payroll", value: formatMoney(o.payroll), hint: `Total company cost this month: ${formatMoney(o.payroll + o.thisMonth + o.purchases.month)}`, icon: UsersRound } satisfies OverviewStat]
       : [{ label: "Entries this month", value: o.categories.filter((c) => c.amount > 0).length, hint: "Expense types with an amount", icon: TrendingUp } satisfies OverviewStat]),
   ];
   return (
     <>
-      <PageHeader title="Accounts – Overview" description="Company expenses at a glance." />
+      <PageHeader title="Accounts – Overview" description="Company expenses and purchase expenses at a glance." />
       <ModuleOverview
         stats={stats}
         breakdowns={[
           { title: "This month by expense type", rows: o.categories.map((c) => ({ label: EXPENSE_CATEGORY_LABEL[c.key], value: c.amount, text: formatMoney(c.amount) })) },
+          { title: "Purchase expenses by project (top 5)", rows: o.purchases.top.length ? o.purchases.top.map((t) => ({ label: `${t.code} – ${t.name}`, value: t.spend, text: formatMoney(t.spend) })) : [{ label: "No purchases yet", value: 0, text: "—" }] },
           { title: "Last 6 months", rows: o.months.map((m) => ({ label: monthLabel(m.month), value: m.amount, text: formatMoney(m.amount) })) },
         ]}
         recent={{
           title: "Recent expense entries", href: "/accounts/expenses", empty: "No expenses recorded yet.",
           items: o.recent.map((e) => ({ href: "/accounts/expenses", title: `${EXPENSE_CATEGORY_LABEL[e.category]} – ${formatMoney(e.amount)}`, sub: `${monthLabel(e.month)}${e.description ? ` · ${e.description}` : ""}` })),
         }}
-        links={[{ href: "/accounts/expenses", label: "Company Expenses", description: "Add and review monthly expenses", icon: Receipt }]}
+        links={[
+          { href: "/accounts/expenses", label: "Company Expenses", description: "Add and review monthly expenses", icon: Receipt },
+          { href: "/accounts/purchases", label: "Purchase Expenses", description: "Purchases on Won projects, project by project", icon: ShoppingCart },
+        ]}
       />
     </>
   );

@@ -888,7 +888,7 @@ on conflict (code) do nothing;
 -- ---------- staff -------------------------------------------------------
 create table "proj-dashboard-staff" (
   id            uuid primary key default gen_random_uuid(),
-  emp_no        text not null check (emp_no ~ '^EMP-[0-9]{3,}$'),
+  emp_no        text not null check (emp_no ~ '^PHEPPL-[0-9]{3,}$'),
   full_name     text not null check (length(trim(full_name)) > 0),
   email         text,
   phone         text,

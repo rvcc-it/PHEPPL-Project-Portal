@@ -12,6 +12,7 @@ import { UploadsBar } from "@/components/dashboard/charts";
 import { DocumentFilters } from "@/components/documents/document-filters";
 import { DocumentsTable } from "@/components/documents/documents-table";
 import { UploadDialog } from "@/components/documents/upload-dialog";
+import { PurchasesPanel } from "@/components/purchases/purchases-panel";
 import { requirePageUser } from "@/server/auth";
 import { getProject } from "@/server/services/projects";
 import { getProjectDocStats, listDocuments, listProjectOptions, listUploaders } from "@/server/services/documents";
@@ -32,6 +33,7 @@ const TABS = [
   { id: "documents", label: "Documents" },
   { id: "reports", label: "Reports" },
   { id: "team", label: "Team" },
+  { id: "purchases", label: "Purchases" },
   { id: "activity", label: "Activity Log" },
 ] as const;
 
@@ -52,7 +54,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const tab = TABS.find((t) => t.id === str(sp.tab))?.id ?? "overview";
+  // purchases (Won projects) need purchases access or contract-value access
+  const canSeePurchases = (hasPerm(user, PERMS.purchasesView) || hasPerm(user, PERMS.purchasesManage) || hasPerm(user, PERMS.projectViewContractValue));
+  const tabs = TABS.filter((t) => t.id !== "purchases" || canSeePurchases);
+  const tab = tabs.find((t) => t.id === str(sp.tab))?.id ?? "overview";
   const canDownload = hasPerm(user, PERMS.documentDownload);
 
   const today = new Date(new Date().toISOString().slice(0, 10)).getTime();
@@ -91,7 +96,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-t px-3" aria-label="Project sections">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <Link
               key={t.id}
               href={t.id === "overview" ? `/projects/${p.id}` : `/projects/${p.id}?tab=${t.id}`}
@@ -110,6 +115,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {tab === "documents" && <DocumentsTab p={p} user={user} sp={sp} canDownload={canDownload} />}
       {tab === "reports" && <ReportsTab p={p} user={user} />}
       {tab === "team" && <TeamTab p={p} user={user} />}
+      {tab === "purchases" && (
+        <section className="rounded-xl border bg-card p-5 shadow-card">
+          <h2 className="mb-4 text-sm font-semibold">Purchases</h2>
+          <PurchasesPanel projectId={p.id} />
+        </section>
+      )}
       {tab === "activity" && <ActivityTab p={p} user={user} sp={sp} />}
     </>
   );

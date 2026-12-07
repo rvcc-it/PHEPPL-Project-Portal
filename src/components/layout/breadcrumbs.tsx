@@ -6,7 +6,7 @@ import { ChevronRight, Home } from "lucide-react";
 const LABELS: Record<string, string> = {
   projects: "Projects", documents: "Project Documents", reports: "Project Reports", users: "Users & Access",
   notifications: "Notifications", settings: "Settings", new: "New", edit: "Edit",
-  overview: "Overview", marketing: "Marketing & Tender", hr: "HR", staff: "Staff Data", assets: "Assets", accounts: "Accounts", expenses: "Company Expenses", design: "Design Department", production: "Production Department", audit: "Audit Log",
+  overview: "Overview", marketing: "Marketing & Tender", hr: "HR", staff: "Staff Data", assets: "Assets", accounts: "Accounts", purchases: "Purchases", updates: "Purchase Updates", expenses: "Company Expenses", design: "Design Department", production: "Production Department", audit: "Audit Log",
 };
 const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s);
 

@@ -60,7 +60,7 @@ export function StaffForm({ staff }: { staff?: Staff }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5" noValidate>
       <Section title="Employee details" description="Basic identity and contact information.">
-        <Field label="Employee no." htmlFor="empNo" hint={edit ? undefined : "Generated automatically when you save (EMP-001)."}>
+        <Field label="Employee no." htmlFor="empNo" hint={edit ? undefined : "Generated automatically when you save (PHEPPL-001)."}>
           <Input id="empNo" value={staff?.empNo ?? "Auto-generated on save"} readOnly disabled className={`${ctl} font-mono`} />
         </Field>
         <Field label="Employee name" htmlFor="fullName" required error={errors.fullName?.message}>

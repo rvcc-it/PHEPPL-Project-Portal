@@ -81,6 +81,7 @@ export function TendersTable({ items, total, page, pageSize, canManage, canAppro
                 <SortHead id="location">Location</SortHead>
                 <SortHead id="client">Client</SortHead>
                 <SortHead id="source" className="whitespace-nowrap">Source Person</SortHead>
+                <SortHead id="quotation" className="whitespace-nowrap">Quotation Ref No</SortHead>
                 <SortHead id="type" className="whitespace-nowrap">Type of Work</SortHead>
                 <SortHead id="requirement" className="whitespace-nowrap">Client Requirement</SortHead>
                 <SortHead id="start" className="whitespace-nowrap">Start Date</SortHead>
@@ -118,6 +119,7 @@ export function TendersTable({ items, total, page, pageSize, canManage, canAppro
                   <TableCell className="whitespace-nowrap">{dash(t.location)}</TableCell>
                   <TableCell className="max-w-44 truncate text-muted-foreground" title={t.clientName ?? undefined}>{dash(t.clientName)}</TableCell>
                   <TableCell className="whitespace-nowrap">{dash(t.sourcePerson)}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-xs">{dash(t.quotationRefNo)}</TableCell>
                   <TableCell className="whitespace-nowrap">{t.workType === "other" ? `Others – ${t.workTypeOther ?? ""}` : TENDER_WORK_TYPE_LABEL[t.workType]}</TableCell>
                   <TableCell className="whitespace-nowrap">{t.clientRequirement === "other" ? `Others – ${t.clientRequirementOther ?? ""}` : TENDER_REQUIREMENT_LABEL[t.clientRequirement]}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.startDate)}</TableCell>

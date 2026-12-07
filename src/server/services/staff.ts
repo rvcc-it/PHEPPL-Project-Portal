@@ -94,7 +94,7 @@ export async function listStaffOptions(user: SessionUser, includeId?: string | n
 async function nextEmpNo(db: Db) {
   await db.query(`select pg_advisory_xact_lock(hashtext('proj-dashboard-emp-no'))`);
   const r = await db.query(`select coalesce(max(substring(emp_no from '[0-9]+$')::int), 0) + 1 as n from "proj-dashboard-staff"`);
-  return `EMP-${String(r.rows[0].n).padStart(3, "0")}`;
+  return `PHEPPL-${String(r.rows[0].n).padStart(3, "0")}`;
 }
 
 export async function createStaff(user: SessionUser, raw: unknown) {

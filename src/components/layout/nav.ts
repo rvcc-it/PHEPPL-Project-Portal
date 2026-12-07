@@ -1,6 +1,6 @@
 import { PERMS, hasPerm, hasProjectAccess, type PermissionHolder } from "@/lib/permissions";
 
-export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "accounts" | "expenses" | "users" | "notifications" | "settings";
+export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "accounts" | "expenses" | "purchases" | "purchaseupdates" | "purchaseexpenses" | "users" | "notifications" | "settings";
 export type NavChild = { href: string; label: string; icon: NavIcon };
 /** `matches`: every path prefix that belongs to this group (defaults to `href`); used to keep the group open/highlighted. */
 export type NavItem = { href: string; label: string; icon: NavIcon; show: boolean; children?: NavChild[]; matches?: string[] };
@@ -50,10 +50,18 @@ export function buildNav(user: PermissionHolder): NavItem[] {
       ],
     },
     {
+      href: "/purchases/overview", label: "Purchases", icon: "purchases", matches: ["/purchases"], show: hasPerm(user, PERMS.purchasesView) || hasPerm(user, PERMS.purchasesManage),
+      children: [
+        { href: "/purchases/overview", label: "Overview", icon: "overview" },
+        { href: "/purchases/updates", label: "Purchase Updates", icon: "purchaseupdates" },
+      ],
+    },
+    {
       href: "/accounts/overview", label: "Accounts", icon: "accounts", matches: ["/accounts"], show: hasPerm(user, PERMS.accountsView) || hasPerm(user, PERMS.accountsManage),
       children: [
         { href: "/accounts/overview", label: "Overview", icon: "overview" },
         { href: "/accounts/expenses", label: "Company Expenses", icon: "expenses" },
+        { href: "/accounts/purchases", label: "Purchase Expenses", icon: "purchaseexpenses" },
       ],
     },
     { href: "/users", label: "Users & Access", icon: "users", show: hasPerm(user, PERMS.userView) || hasPerm(user, PERMS.userManage) },
