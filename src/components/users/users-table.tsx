@@ -13,6 +13,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { Pagination } from "@/components/common/pagination";
 import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
+import { SetPasswordDialog } from "@/components/users/set-password-dialog";
 import { SecretDialog, UserDialog, type RoleOpt } from "@/components/users/user-dialog";
 import { deleteUserAction, resetUserPasswordAction, updateUserAction } from "@/actions/users";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -25,6 +26,7 @@ export function UsersTable({ items, total, page, pageSize, roles, canManage, cur
   const [editing, setEditing] = useState<UserListItem | null>(null);
   const [deleting, setDeleting] = useState<UserListItem | null>(null);
   const [toggling, setToggling] = useState<UserListItem | null>(null);
+  const [settingPw, setSettingPw] = useState<UserListItem | null>(null);
   const [link, setLink] = useState<{ name: string; url: string; sent: boolean } | null>(null);
 
   async function reset(u: UserListItem) {
@@ -93,7 +95,8 @@ export function UsersTable({ items, total, page, pageSize, roles, canManage, cur
                         {canManage && (
                           <>
                             <DropdownMenuItem onClick={() => setEditing(u)}><Pencil /> Edit profile &amp; role</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => reset(u)} disabled={!u.isActive}><KeyRound /> Send password reset</DropdownMenuItem>
+                            {u.id !== currentUserId && <DropdownMenuItem onClick={() => setSettingPw(u)} disabled={!u.isActive}><KeyRound /> Set new password</DropdownMenuItem>}
+                            <DropdownMenuItem onClick={() => reset(u)} disabled={!u.isActive}><KeyRound /> Send password reset link</DropdownMenuItem>
                             {u.id !== currentUserId && (
                               <DropdownMenuItem onClick={() => setToggling(u)}>{u.isActive ? <UserX /> : <UserCheck />} {u.isActive ? "Deactivate" : "Activate"}</DropdownMenuItem>
                             )}
@@ -133,6 +136,7 @@ export function UsersTable({ items, total, page, pageSize, roles, canManage, cur
         successMessage="User deleted"
         onConfirm={() => deleteUserAction(deleting!.id)}
       />
+      {settingPw && <SetPasswordDialog user={settingPw} onClose={() => setSettingPw(null)} />}
       <SecretDialog
         open={!!link}
         onOpenChange={(o) => !o && setLink(null)}

@@ -2,7 +2,7 @@ import "server-only";
 import { withUser, sysQuery, type Db } from "@/lib/db";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
-import { profileSchema, userCreateSchema, userUpdateSchema } from "@/lib/validators";
+import { passwordSchema, profileSchema, userCreateSchema, userUpdateSchema } from "@/lib/validators";
 import { assertPerm, type SessionUser } from "@/server/session-user";
 import { diff, logActivity } from "@/server/activity";
 import { createResetToken } from "@/server/reset-token";
@@ -211,6 +211,33 @@ export async function adminResetPassword(actor: SessionUser, id: string) {
     logActivity(db, actor, { action: "user.password_reset_request", entityType: "user", entityId: id, summary: `Password reset link issued for ${u.full_name}` }),
   );
   return { url, emailSent: mail.sent };
+}
+
+/**
+ * Admin sets a temporary password directly. Left blank, one is generated. The user is signed out everywhere and must choose
+ * their own password at the next sign-in, so the admin's copy stops working straight away.
+ */
+export async function adminSetPassword(actor: SessionUser, id: string, password: string) {
+  assertPerm(actor, PERMS.userManage);
+  if (id === actor.id) throw new ConflictError("Use Settings > Change password for your own account.");
+  let plain = password.trim();
+  if (plain) {
+    const p = passwordSchema.safeParse(plain);
+    if (!p.success) throw new ValidationError(p.error.issues[0]?.message ?? "Choose a stronger password.", { password: p.error.issues[0]?.message ?? "Choose a stronger password." });
+  } else plain = generateTempPassword();
+  const hash = await hashPassword(plain);
+  await withUser(actor.id, async (db) => {
+    const u = (await db.query(
+      `select u.full_name, u.is_active, (select r.code from "proj-dashboard-user-roles" ur join "proj-dashboard-roles" r on r.id = ur.role_id where ur.user_id = u.id limit 1) as role_code
+         from "proj-dashboard-users" u where u.id = $1`, [id],
+    )).rows[0];
+    if (!u) throw new NotFoundError();
+    if (!u.is_active) throw new ConflictError("Activate the account before setting a password.");
+    if (u.role_code === "super_admin" && actor.roleCode !== "super_admin") throw new ForbiddenError("Only a Super Admin can change a Super Admin's password.");
+    await db.query(`select app_set_password($1, $2, true)`, [id, hash]); // must change at next sign-in; also signs the user out everywhere
+    await logActivity(db, actor, { action: "user.password_set", entityType: "user", entityId: id, summary: `Temporary password set for ${u.full_name} (must be changed at next sign-in)` });
+  });
+  return { password: plain };
 }
 
 export async function updateOwnProfile(user: SessionUser, raw: unknown) {
