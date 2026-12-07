@@ -23,6 +23,7 @@ export default async function PurchasesOverviewPage() {
           { label: "Won projects", value: o.wonProjects, hint: `${o.projectsWithPurchases} with purchases`, icon: FolderKanban },
           { label: "Purchases recorded", value: o.purchases, icon: ShoppingCart },
           { label: "Total purchase value", value: formatMoney(o.total), icon: Wallet },
+          { label: "Sub contract value", value: formatMoney(o.subContractTotal), hint: `${o.subContracts} sub contracts`, icon: Wallet },
           { label: "Not yet delivered", value: o.open, hint: "Planned or ordered", icon: Clock, tone: o.open > 0 ? "warn" : "good" },
         ]}
         breakdowns={[

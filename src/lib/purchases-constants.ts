@@ -14,6 +14,13 @@ const ordinal = (n: number) => {
   if (v >= 11 && v <= 13) return `${n}th`;
   return `${n}${["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10]}`;
 };
-/** 1 -> "1st Purchase", 2 -> "2nd Purchase" ... */
-export const purchaseHeading = (no: number) => `${ordinal(no)} Purchase`;
+export type PurchaseKind = "purchase" | "subcontract";
+/** Wording of the two kinds that share the purchases engine. */
+export const KIND_TEXT: Record<PurchaseKind, { one: string; many: string; party: string; what: string; whatHint: string }> = {
+  purchase: { one: "Purchase", many: "Purchases", party: "Supplier", what: "What was purchased", whatHint: "e.g. Steel plates, bolts and fasteners" },
+  subcontract: { one: "Sub Contract", many: "Sub Contracts", party: "Sub contractor", what: "Scope of work", whatHint: "e.g. Fabrication and erection of steel frame" },
+};
+export const asKind = (k: unknown): PurchaseKind => (k === "subcontract" ? "subcontract" : "purchase");
+/** 1 -> "1st Purchase", 2 -> "2nd Purchase" ... (or "1st Sub Contract") */
+export const purchaseHeading = (no: number, kind: PurchaseKind = "purchase") => `${ordinal(no)} ${KIND_TEXT[kind].one}`;
 export const MAX_PURCHASES_PER_PROJECT = 50;

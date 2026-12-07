@@ -34,6 +34,7 @@ const TABS = [
   { id: "reports", label: "Reports" },
   { id: "team", label: "Team" },
   { id: "purchases", label: "Purchases" },
+  { id: "subcontracts", label: "Sub Contracts" },
   { id: "activity", label: "Activity Log" },
 ] as const;
 
@@ -56,7 +57,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   });
   // purchases (Won projects) need purchases access or contract-value access
   const canSeePurchases = (hasPerm(user, PERMS.purchasesView) || hasPerm(user, PERMS.purchasesManage) || hasPerm(user, PERMS.projectViewContractValue));
-  const tabs = TABS.filter((t) => t.id !== "purchases" || canSeePurchases);
+  const tabs = TABS.filter((t) => (t.id !== "purchases" && t.id !== "subcontracts") || canSeePurchases);
   const tab = tabs.find((t) => t.id === str(sp.tab))?.id ?? "overview";
   const canDownload = hasPerm(user, PERMS.documentDownload);
 
@@ -119,6 +120,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <section className="rounded-xl border bg-card p-5 shadow-card">
           <h2 className="mb-4 text-sm font-semibold">Purchases</h2>
           <PurchasesPanel projectId={p.id} />
+        </section>
+      )}
+      {tab === "subcontracts" && (
+        <section className="rounded-xl border bg-card p-5 shadow-card">
+          <h2 className="mb-4 text-sm font-semibold">Sub Contracts</h2>
+          <PurchasesPanel projectId={p.id} kind="subcontract" />
         </section>
       )}
       {tab === "activity" && <ActivityTab p={p} user={user} sp={sp} />}

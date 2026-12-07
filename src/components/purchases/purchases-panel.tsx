@@ -12,14 +12,15 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field } from "@/components/common/form-field";
 import { NativeSelect } from "@/components/common/native-select";
 import { formatDate, formatMoney } from "@/lib/format";
-import { PURCHASE_STATUSES, PURCHASE_STATUS_BADGE, PURCHASE_STATUS_LABEL, purchaseHeading } from "@/lib/purchases-constants";
+import { KIND_TEXT, PURCHASE_STATUSES, PURCHASE_STATUS_BADGE, PURCHASE_STATUS_LABEL, purchaseHeading, type PurchaseKind } from "@/lib/purchases-constants";
 import { purchaseSchema, type PurchaseInput } from "@/lib/purchases-schema";
 import { createPurchaseAction, deletePurchaseAction, listProjectPurchasesAction, updatePurchaseAction } from "@/actions/purchases";
 import type { Purchase } from "@/server/services/purchases";
 
 type Loaded = { code: string; name: string; won: boolean; canManage: boolean; purchases: Purchase[]; total: number };
 
-function PurchaseForm({ projectId, purchase, nextNo, onDone, onCancel }: { projectId: string; purchase: Purchase | null; nextNo: number; onDone: () => void; onCancel: () => void }) {
+function PurchaseForm({ projectId, kind, purchase, nextNo, onDone, onCancel }: { projectId: string; kind: PurchaseKind; purchase: Purchase | null; nextNo: number; onDone: () => void; onCancel: () => void }) {
+  const T = KIND_TEXT[kind];
   const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm<PurchaseInput>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: purchase
@@ -29,39 +30,40 @@ function PurchaseForm({ projectId, purchase, nextNo, onDone, onCancel }: { proje
   const [amt, extra] = useWatch({ control, name: ["amount", "additionalCost"] });
   const total = (Number(amt) || 0) + (Number(extra) || 0);
   async function onSubmit(v: PurchaseInput) {
-    const r = purchase ? await updatePurchaseAction(purchase.id, v) : await createPurchaseAction(projectId, v);
+    const r = purchase ? await updatePurchaseAction(purchase.id, v) : await createPurchaseAction(projectId, v, kind);
     if (!r.ok) {
       Object.entries(r.fieldErrors ?? {}).forEach(([k, m]) => setError(k as keyof PurchaseInput, { message: m }));
       return toast.error(r.error);
     }
-    toast.success(purchase ? "Purchase updated" : "Purchase added");
+    toast.success(`${T.one} ${purchase ? "updated" : "added"}`);
     onDone();
   }
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-3 rounded-lg border border-dashed p-4">
-      <p className="text-sm font-medium">{purchase ? `Edit ${purchaseHeading(purchase.no)}` : `Add ${purchaseHeading(nextNo)}`}</p>
+      <p className="text-sm font-medium">{purchase ? `Edit ${purchaseHeading(purchase.no, kind)}` : `Add ${purchaseHeading(nextNo, kind)}`}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Purchase date" htmlFor="pdate" error={errors.purchaseDate?.message}><Input id="pdate" type="date" {...register("purchaseDate")} /></Field>
         <Field label="Status" htmlFor="pstatus" required error={errors.status?.message}>
           <NativeSelect id="pstatus" {...register("status")}>{PURCHASE_STATUSES.map((s) => <option key={s} value={s}>{PURCHASE_STATUS_LABEL[s]}</option>)}</NativeSelect>
         </Field>
-        <Field label="Supplier" htmlFor="psupplier" error={errors.supplier?.message}><Input id="psupplier" maxLength={200} {...register("supplier")} /></Field>
+        <Field label={T.party} htmlFor="psupplier" error={errors.supplier?.message}><Input id="psupplier" maxLength={200} {...register("supplier")} /></Field>
         <Field label="Amount (INR)" htmlFor="pamount" required error={errors.amount?.message}><Input id="pamount" inputMode="decimal" placeholder="0.00" {...register("amount")} aria-invalid={!!errors.amount} /></Field>
         <Field label="Additional cost (INR)" htmlFor="pextra" error={errors.additionalCost?.message}><Input id="pextra" inputMode="decimal" placeholder="0.00" {...register("additionalCost")} aria-invalid={!!errors.additionalCost} /></Field>
         <Field label="Total (INR)" htmlFor="ptotal" hint="Amount + additional cost"><Input id="ptotal" value={formatMoney(total)} readOnly disabled className="font-semibold tabular-nums" /></Field>
       </div>
-      <Field label="What was purchased" htmlFor="pdesc" required error={errors.description?.message}><Input id="pdesc" maxLength={500} placeholder="e.g. Steel plates, bolts and fasteners" {...register("description")} aria-invalid={!!errors.description} /></Field>
+      <Field label={T.what} htmlFor="pdesc" required error={errors.description?.message}><Input id="pdesc" maxLength={500} placeholder={T.whatHint} {...register("description")} aria-invalid={!!errors.description} /></Field>
       <Field label="Remarks" htmlFor="premarks" error={errors.remarks?.message}><Textarea id="premarks" rows={2} {...register("remarks")} /></Field>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
-        <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />} {purchase ? "Save changes" : "Add purchase"}</Button>
+        <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />} {purchase ? "Save changes" : `Add ${T.one.toLowerCase()}`}</Button>
       </div>
     </form>
   );
 }
 
 /** All purchases of one Won project: list, and (with manage permission) add / edit / delete. Used in the Purchases section and on the project page. */
-export function PurchasesPanel({ projectId }: { projectId: string }) {
+export function PurchasesPanel({ projectId, kind = "purchase" }: { projectId: string; kind?: PurchaseKind }) {
+  const T = KIND_TEXT[kind];
   const router = useRouter();
   const [result, setResult] = useState<{ id: string; data?: Loaded; error?: string } | null>(null);
   const [form, setForm] = useState<Purchase | "new" | null>(null);
@@ -70,19 +72,19 @@ export function PurchasesPanel({ projectId }: { projectId: string }) {
   const error = result?.id === projectId ? (result.error ?? null) : null;
 
   const load = useCallback(async () => {
-    const r = await listProjectPurchasesAction(projectId);
+    const r = await listProjectPurchasesAction(projectId, kind);
     setResult(r.ok ? { id: projectId, data: r.data as Loaded } : { id: projectId, error: r.error });
-  }, [projectId]);
+  }, [projectId, kind]);
 
   useEffect(() => {
     let live = true;
-    void listProjectPurchasesAction(projectId).then((r) => {
+    void listProjectPurchasesAction(projectId, kind).then((r) => {
       if (live) setResult(r.ok ? { id: projectId, data: r.data as Loaded } : { id: projectId, error: r.error });
     });
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [projectId, kind]);
 
   const changed = async () => {
     setForm(null);
@@ -96,23 +98,23 @@ export function PurchasesPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="grid gap-4">
-      {!data.won && <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">Purchases are recorded on Won projects only.</p>}
+      {!data.won && <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">{T.many} are recorded on Won projects only.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{data.purchases.length} {data.purchases.length === 1 ? "purchase" : "purchases"} · total <b className="text-foreground tabular-nums">{formatMoney(data.total)}</b></p>
-        {data.canManage && form === null && <Button onClick={() => setForm("new")}><Plus /> Add {purchaseHeading(nextNo)}</Button>}
+        <p className="text-sm text-muted-foreground">{data.purchases.length} {(data.purchases.length === 1 ? T.one : T.many).toLowerCase()} · total <b className="text-foreground tabular-nums">{formatMoney(data.total)}</b></p>
+        {data.canManage && form === null && <Button onClick={() => setForm("new")}><Plus /> Add {purchaseHeading(nextNo, kind)}</Button>}
       </div>
       {data.canManage && form !== null && (
-        <PurchaseForm key={form === "new" ? "new" : form.id} projectId={projectId} purchase={form === "new" ? null : form} nextNo={nextNo} onDone={() => void changed()} onCancel={() => setForm(null)} />
+        <PurchaseForm key={form === "new" ? "new" : form.id} projectId={projectId} kind={kind} purchase={form === "new" ? null : form} nextNo={nextNo} onDone={() => void changed()} onCancel={() => setForm(null)} />
       )}
       {data.purchases.length === 0 ? (
-        <div className="grid place-items-center gap-1 rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground"><ShoppingCart className="size-6" /> No purchases recorded yet.</div>
+        <div className="grid place-items-center gap-1 rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground"><ShoppingCart className="size-6" /> No {T.many.toLowerCase()} recorded yet.</div>
       ) : (
         <ul className="divide-y rounded-lg border">
           {data.purchases.map((p) => (
             <li key={p.id} className="flex flex-wrap items-start gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">{purchaseHeading(p.no)}</span>
+                  <span className="text-sm font-semibold">{purchaseHeading(p.no, kind)}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PURCHASE_STATUS_BADGE[p.status]}`}>{PURCHASE_STATUS_LABEL[p.status]}</span>
                 </div>
                 <p className="mt-1 text-sm">{p.description}</p>
@@ -122,8 +124,8 @@ export function PurchasesPanel({ projectId }: { projectId: string }) {
               <div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatMoney(p.total)}</p>{Number(p.additionalCost) > 0 && <p className="text-xs text-muted-foreground tabular-nums">{formatMoney(p.amount)} + {formatMoney(p.additionalCost)} additional</p>}</div>
               {data.canManage && (
                 <div className="flex">
-                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${purchaseHeading(p.no)}`} onClick={() => setForm(p)}><Pencil /></Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Delete ${purchaseHeading(p.no)}`} onClick={() => setDeleting(p)}><Trash2 className="text-destructive" /></Button>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${purchaseHeading(p.no, kind)}`} onClick={() => setForm(p)}><Pencil /></Button>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Delete ${purchaseHeading(p.no, kind)}`} onClick={() => setDeleting(p)}><Trash2 className="text-destructive" /></Button>
                 </div>
               )}
             </li>
@@ -133,9 +135,9 @@ export function PurchasesPanel({ projectId }: { projectId: string }) {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete purchase?"
-        description={<><b>{deleting ? purchaseHeading(deleting.no) : ""}</b> – {deleting?.description} will be deleted and the remaining purchases renumbered.</>}
-        successMessage="Purchase deleted"
+        title={`Delete ${T.one.toLowerCase()}?`}
+        description={<><b>{deleting ? purchaseHeading(deleting.no, kind) : ""}</b> – {deleting?.description} will be deleted and the remaining {T.many.toLowerCase()} renumbered.</>}
+        successMessage={`${T.one} deleted`}
         onConfirm={() => deletePurchaseAction(deleting!.id)}
         onSuccess={() => void changed()}
       />

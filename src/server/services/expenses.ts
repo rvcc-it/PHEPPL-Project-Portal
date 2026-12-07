@@ -137,11 +137,11 @@ export async function getAccountsOverview(user: SessionUser) {
       `select coalesce(sum(total_cost) filter (where status <> 'planned' and date_trunc('month', coalesce(purchase_date, created_at::date)) = date_trunc('month', current_date)), 0) as month,
               coalesce(sum(total_cost) filter (where status <> 'planned'), 0) as spend, coalesce(sum(total_cost) filter (where status = 'paid'), 0) as paid,
               coalesce(sum(total_cost) filter (where status = 'planned'), 0) as planned
-         from "proj-dashboard-purchases"`,
+         from "proj-dashboard-purchases" where kind = 'purchase'`,
     )).rows[0];
     const topPurchases = (await db.query(
       `select pr.project_code, pr.project_name, sum(pu.total_cost) as spend from "proj-dashboard-purchases" pu join app_purchase_projects() pr on pr.project_id = pu.project_id
-        where pu.status <> 'planned' group by pr.project_code, pr.project_name order by spend desc limit 5`,
+        where pu.kind = 'purchase' and pu.status <> 'planned' group by pr.project_code, pr.project_name order by spend desc limit 5`,
     )).rows;
     const payroll = canSeePayroll
       ? Number((await db.query(`select coalesce(sum(coalesce(salary,0) + coalesce(other_expenses,0)),0) as s from "proj-dashboard-staff" where status = 'active'`)).rows[0].s)

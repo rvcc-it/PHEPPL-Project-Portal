@@ -11,13 +11,14 @@ import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
 import { PurchasesPanel } from "@/components/purchases/purchases-panel";
 import { formatDate, formatMoney } from "@/lib/format";
-import { PURCHASE_STATUS_BADGE, PURCHASE_STATUS_LABEL, purchaseHeading } from "@/lib/purchases-constants";
+import { KIND_TEXT, PURCHASE_STATUS_BADGE, PURCHASE_STATUS_LABEL, purchaseHeading, type PurchaseKind } from "@/lib/purchases-constants";
 import type { PurchaseProject } from "@/server/services/purchases";
 
 const plain = "px-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground";
 
 /** One row per Won project, one column per purchase (1st Purchase, 2nd Purchase, ...). */
-export function PurchasesTable({ items, total, page, pageSize, canManage }: { items: PurchaseProject[]; total: number; page: number; pageSize: number; canManage: boolean }) {
+export function PurchasesTable({ items, total, page, pageSize, canManage, kind = "purchase" }: { items: PurchaseProject[]; total: number; page: number; pageSize: number; canManage: boolean; kind?: PurchaseKind }) {
+  const T = KIND_TEXT[kind];
   const [open, setOpen] = useState<PurchaseProject | null>(null);
   const firstNo = (page - 1) * pageSize;
   const maxPurchases = items.reduce((m, p) => Math.max(m, p.purchases.length), 1);
@@ -29,7 +30,7 @@ export function PurchasesTable({ items, total, page, pageSize, canManage }: { it
       </div>
 
       {items.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="No Won projects" description="Purchases are recorded on Won projects. Projects appear here once a tender is marked Won." />
+        <EmptyState icon={ShoppingCart} title="No Won projects" description={`${T.many} are recorded on Won projects. Projects appear here once a tender is marked Won.`} />
       ) : (
         <div className="overflow-x-auto">
           <Table>
@@ -39,8 +40,8 @@ export function PurchasesTable({ items, total, page, pageSize, canManage }: { it
                 <SortHead id="code" className="whitespace-nowrap">Project Code</SortHead>
                 <SortHead id="name">Project Name</SortHead>
                 <SortHead id="client">Client</SortHead>
-                {Array.from({ length: maxPurchases }, (_, k) => <th key={k} className={plain}>{purchaseHeading(k + 1)}</th>)}
-                <SortHead id="total" className="whitespace-nowrap">Total Purchases</SortHead>
+                {Array.from({ length: maxPurchases }, (_, k) => <th key={k} className={plain}>{purchaseHeading(k + 1, kind)}</th>)}
+                <SortHead id="total" className="whitespace-nowrap">Total {T.many}</SortHead>
                 <th className="w-24 px-2" aria-label="Manage" />
               </TableRow>
             </TableHeader>
@@ -75,7 +76,7 @@ export function PurchasesTable({ items, total, page, pageSize, canManage }: { it
                       <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${p.code}`} />}><MoreHorizontal /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44">
-                          <DropdownMenuItem onClick={() => setOpen(p)}><ShoppingCart /> {canManage ? "Update purchases" : "View purchases"}</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setOpen(p)}><ShoppingCart /> {canManage ? `Update ${T.many.toLowerCase()}` : `View ${T.many.toLowerCase()}`}</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -91,10 +92,10 @@ export function PurchasesTable({ items, total, page, pageSize, canManage }: { it
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Purchases – {open?.code}</DialogTitle>
+            <DialogTitle>{T.many} – {open?.code}</DialogTitle>
             <DialogDescription>{open?.name}</DialogDescription>
           </DialogHeader>
-          {open && <PurchasesPanel projectId={open.id} />}
+          {open && <PurchasesPanel projectId={open.id} kind={kind} />}
         </DialogContent>
       </Dialog>
     </section>
