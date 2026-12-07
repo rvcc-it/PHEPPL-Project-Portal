@@ -36,7 +36,7 @@ const tender = (over: Record<string, unknown> = {}) => ({
 });
 const rejects = async (p: Promise<unknown>, cls: new (...a: never[]) => Error) =>
   assert.rejects(p, (e: unknown) => { assert.ok(e instanceof cls, `expected ${cls.name} got ${(e as Error)?.constructor?.name}: ${(e as Error)?.message}`); return true; });
-const buy = (over: Record<string, unknown> = {}) => ({ purchaseDate: "2026-12-01", supplier: "Steel Co", description: `${tag} steel plates`, amount: "5000", status: "planned", remarks: "", ...over });
+const buy = (over: Record<string, unknown> = {}) => ({ purchaseDate: "2026-12-01", supplier: "Steel Co", description: `${tag} steel plates`, amount: "5000", additionalCost: "", status: "planned", remarks: "", ...over });
 const opts = { q: tag, page: 1, pageSize: 25, sort: "code", dir: "asc" as const };
 
 before(async () => {

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
@@ -20,12 +20,14 @@ import type { Purchase } from "@/server/services/purchases";
 type Loaded = { code: string; name: string; won: boolean; canManage: boolean; purchases: Purchase[]; total: number };
 
 function PurchaseForm({ projectId, purchase, nextNo, onDone, onCancel }: { projectId: string; purchase: Purchase | null; nextNo: number; onDone: () => void; onCancel: () => void }) {
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<PurchaseInput>({
+  const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm<PurchaseInput>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: purchase
-      ? { purchaseDate: purchase.date ?? "", supplier: purchase.supplier ?? "", description: purchase.description, amount: String(Number(purchase.amount)), status: purchase.status, remarks: purchase.remarks ?? "" }
-      : { purchaseDate: new Date().toISOString().slice(0, 10), supplier: "", description: "", amount: "", status: "planned", remarks: "" },
+      ? { purchaseDate: purchase.date ?? "", supplier: purchase.supplier ?? "", description: purchase.description, amount: String(Number(purchase.amount)), additionalCost: Number(purchase.additionalCost) ? String(Number(purchase.additionalCost)) : "", status: purchase.status, remarks: purchase.remarks ?? "" }
+      : { purchaseDate: new Date().toISOString().slice(0, 10), supplier: "", description: "", amount: "", additionalCost: "", status: "planned", remarks: "" },
   });
+  const [amt, extra] = useWatch({ control, name: ["amount", "additionalCost"] });
+  const total = (Number(amt) || 0) + (Number(extra) || 0);
   async function onSubmit(v: PurchaseInput) {
     const r = purchase ? await updatePurchaseAction(purchase.id, v) : await createPurchaseAction(projectId, v);
     if (!r.ok) {
@@ -45,6 +47,8 @@ function PurchaseForm({ projectId, purchase, nextNo, onDone, onCancel }: { proje
         </Field>
         <Field label="Supplier" htmlFor="psupplier" error={errors.supplier?.message}><Input id="psupplier" maxLength={200} {...register("supplier")} /></Field>
         <Field label="Amount (INR)" htmlFor="pamount" required error={errors.amount?.message}><Input id="pamount" inputMode="decimal" placeholder="0.00" {...register("amount")} aria-invalid={!!errors.amount} /></Field>
+        <Field label="Additional cost (INR)" htmlFor="pextra" error={errors.additionalCost?.message}><Input id="pextra" inputMode="decimal" placeholder="0.00" {...register("additionalCost")} aria-invalid={!!errors.additionalCost} /></Field>
+        <Field label="Total (INR)" htmlFor="ptotal" hint="Amount + additional cost"><Input id="ptotal" value={formatMoney(total)} readOnly disabled className="font-semibold tabular-nums" /></Field>
       </div>
       <Field label="What was purchased" htmlFor="pdesc" required error={errors.description?.message}><Input id="pdesc" maxLength={500} placeholder="e.g. Steel plates, bolts and fasteners" {...register("description")} aria-invalid={!!errors.description} /></Field>
       <Field label="Remarks" htmlFor="premarks" error={errors.remarks?.message}><Textarea id="premarks" rows={2} {...register("remarks")} /></Field>
@@ -115,7 +119,7 @@ export function PurchasesPanel({ projectId }: { projectId: string }) {
                 <p className="mt-0.5 text-xs text-muted-foreground">{[p.supplier, p.date ? formatDate(p.date) : null].filter(Boolean).join(" · ") || "—"}</p>
                 {p.remarks && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{p.remarks}</p>}
               </div>
-              <p className="text-sm font-semibold tabular-nums">{formatMoney(p.amount)}</p>
+              <div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatMoney(p.total)}</p>{Number(p.additionalCost) > 0 && <p className="text-xs text-muted-foreground tabular-nums">{formatMoney(p.amount)} + {formatMoney(p.additionalCost)} additional</p>}</div>
               {data.canManage && (
                 <div className="flex">
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${purchaseHeading(p.no)}`} onClick={() => setForm(p)}><Pencil /></Button>

@@ -59,7 +59,7 @@ export function PurchasesTable({ items, total, page, pageSize, canManage }: { it
                           {x ? (
                             <div className="w-44 space-y-1">
                               <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${PURCHASE_STATUS_BADGE[x.status]}`}>{PURCHASE_STATUS_LABEL[x.status]}</span>
-                              <p className="text-sm font-medium tabular-nums">{formatMoney(x.amount)}</p>
+                              <p className="text-sm font-medium tabular-nums">{formatMoney(x.total)}</p>
                               <p className="truncate text-xs text-muted-foreground" title={x.description}>{x.description}</p>
                               <p className="text-[11px] text-muted-foreground">{[x.supplier, x.date ? formatDate(x.date) : null].filter(Boolean).join(" · ")}</p>
                             </div>

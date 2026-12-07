@@ -7,6 +7,7 @@ export const purchaseSchema = z.object({
   supplier: z.string().trim().max(200),
   description: z.string().trim().min(2, "Describe what was purchased").max(500),
   amount: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount (max 2 decimals)").refine((v) => Number(v) > 0, "Amount must be greater than 0"),
+  additionalCost: z.string().trim().regex(/^(\d{1,12}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)"),
   status: z.enum(PURCHASE_STATUSES, "Select a status"),
   remarks: z.string().trim().max(1000),
 });

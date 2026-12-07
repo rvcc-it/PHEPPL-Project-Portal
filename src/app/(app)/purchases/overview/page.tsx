@@ -32,7 +32,7 @@ export default async function PurchasesOverviewPage() {
         recent={{
           title: "Recent purchase updates", href: "/purchases/updates", empty: "No purchases recorded yet.",
           items: o.recent.map((p) => ({
-            href: "/purchases/updates", title: `${p.projectCode} – ${purchaseHeading(p.no)}: ${formatMoney(p.amount)}`, sub: `${p.projectName} · ${p.description}`,
+            href: "/purchases/updates", title: `${p.projectCode} – ${purchaseHeading(p.no)}: ${formatMoney(p.total)}`, sub: `${p.projectName} · ${p.description}`,
             badge: { label: PURCHASE_STATUS_LABEL[p.status], className: PURCHASE_STATUS_BADGE[p.status] },
           })),
         }}

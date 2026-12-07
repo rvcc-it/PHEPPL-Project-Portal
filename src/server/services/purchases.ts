@@ -8,7 +8,7 @@ import { assertPerm, type SessionUser } from "@/server/session-user";
 import { diff, logActivity } from "@/server/activity";
 
 export type Purchase = {
-  id: string; projectId: string; no: number; date: string | null; supplier: string | null; description: string; amount: string;
+  id: string; projectId: string; no: number; date: string | null; supplier: string | null; description: string; amount: string; additionalCost: string; total: string;
   status: PurchaseStatus; remarks: string | null; updatedAt: string;
 };
 export type PurchaseProject = {
@@ -34,11 +34,11 @@ function parse(raw: unknown) {
 const nul = (s: string) => (s ? s : null);
 const map = (x: Record<string, unknown>): Purchase => ({
   id: x.id as string, projectId: x.project_id as string, no: x.purchase_no as number, date: (x.purchase_date as string | null) ?? null,
-  supplier: (x.supplier as string | null) ?? null, description: x.description as string, amount: String(x.amount), status: x.status as PurchaseStatus,
+  supplier: (x.supplier as string | null) ?? null, description: x.description as string, amount: String(x.amount), additionalCost: String(x.additional_cost ?? 0), total: String(x.total_cost ?? x.amount), status: x.status as PurchaseStatus,
   remarks: (x.remarks as string | null) ?? null, updatedAt: x.updated_at as string,
 });
-const comparable = (p: { date: string | null; supplier: string | null; description: string; amount: string; status: string; remarks: string | null }) => ({
-  date: p.date ?? "", supplier: p.supplier ?? "", description: p.description, amount: String(Number(p.amount)), status: p.status, remarks: p.remarks ?? "",
+const comparable = (p: { date: string | null; supplier: string | null; description: string; amount: string; additionalCost: string; status: string; remarks: string | null }) => ({
+  date: p.date ?? "", supplier: p.supplier ?? "", description: p.description, amount: String(Number(p.amount)), additionalCost: String(Number(p.additionalCost || 0)), status: p.status, remarks: p.remarks ?? "",
 });
 
 /** Won projects (created from a Won marketing record) with their purchases. */
@@ -55,7 +55,7 @@ export async function listPurchaseProjects(user: SessionUser, opts: { q?: string
   const order = `${SORTS[opts.sort] ?? SORTS.updated} ${opts.dir === "asc" ? "asc" : "desc"} nulls last, pr.project_code`;
   return withUser(user.id, async (db) => {
     const r = await db.query(
-      `select pr.*, count(*) over()::int as total_rows, count(pu.id)::int as n, coalesce(sum(pu.amount), 0) as total, max(pu.updated_at) as last_update
+      `select pr.*, count(*) over()::int as total_rows, count(pu.id)::int as n, coalesce(sum(pu.total_cost), 0) as total, max(pu.updated_at) as last_update
          from app_purchase_projects() pr left join "proj-dashboard-purchases" pu on pu.project_id = pr.project_id
          ${w} group by pr.project_id, pr.project_code, pr.project_name, pr.client, pr.project_location, pr.project_status, pr.tender_code
         order by ${order} limit ${opts.pageSize} offset ${(opts.page - 1) * opts.pageSize}`,
@@ -85,7 +85,7 @@ export async function listProjectPurchases(user: SessionUser, projectId: string)
     const rows = (await db.query(`select * from "proj-dashboard-purchases" where project_id = $1 order by purchase_no`, [projectId])).rows.map(map);
     return {
       code: p.code as string, name: p.name as string, won, canManage: hasPerm(user, PERMS.purchasesManage) && won, purchases: rows,
-      total: rows.reduce((t, x) => t + Number(x.amount), 0),
+      total: rows.reduce((t, x) => t + Number(x.total), 0),
     };
   });
 }
@@ -107,13 +107,13 @@ export async function createPurchase(user: SessionUser, projectId: string, raw: 
     if (n.c >= MAX_PURCHASES_PER_PROJECT) throw new ValidationError(`A project can have at most ${MAX_PURCHASES_PER_PROJECT} purchases.`);
     const no = n.m + 1;
     const r = await db.query(
-      `insert into "proj-dashboard-purchases" (project_id, purchase_no, purchase_date, supplier, description, amount, status, remarks, created_by, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) returning id`,
-      [projectId, no, nul(i.purchaseDate), nul(i.supplier), i.description, i.amount, i.status, nul(i.remarks), user.id],
+      `insert into "proj-dashboard-purchases" (project_id, purchase_no, purchase_date, supplier, description, amount, status, remarks, created_by, updated_by, additional_cost)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10) returning id`,
+      [projectId, no, nul(i.purchaseDate), nul(i.supplier), i.description, i.amount, i.status, nul(i.remarks), user.id, i.additionalCost || "0"],
     );
     await logActivity(db, user, {
       action: "purchase.create", entityType: "purchase", entityId: r.rows[0].id, projectId,
-      summary: `${purchaseHeading(no)} added to ${p.code} – ${p.name}: ${i.description} (${Number(i.amount)})`, next: i,
+      summary: `${purchaseHeading(no)} added to ${p.code} – ${p.name}: ${i.description} (${Number(i.amount) + Number(i.additionalCost || 0)})`, next: i,
     });
     return { id: r.rows[0].id as string, no };
   });
@@ -128,11 +128,11 @@ export async function updatePurchase(user: SessionUser, id: string, raw: unknown
     if (!row) throw new NotFoundError();
     const cur = map(row);
     const u = await db.query(
-      `update "proj-dashboard-purchases" set purchase_date=$2, supplier=$3, description=$4, amount=$5, status=$6, remarks=$7, updated_by=$8 where id=$1`,
-      [id, nul(i.purchaseDate), nul(i.supplier), i.description, i.amount, i.status, nul(i.remarks), user.id],
+      `update "proj-dashboard-purchases" set purchase_date=$2, supplier=$3, description=$4, amount=$5, status=$6, remarks=$7, updated_by=$8, additional_cost=$9 where id=$1`,
+      [id, nul(i.purchaseDate), nul(i.supplier), i.description, i.amount, i.status, nul(i.remarks), user.id, i.additionalCost || "0"],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
-    const d = diff(comparable(cur), comparable({ date: nul(i.purchaseDate), supplier: nul(i.supplier), description: i.description, amount: i.amount, status: i.status, remarks: nul(i.remarks) }));
+    const d = diff(comparable(cur), comparable({ date: nul(i.purchaseDate), supplier: nul(i.supplier), description: i.description, amount: i.amount, additionalCost: i.additionalCost || "0", status: i.status, remarks: nul(i.remarks) }));
     if (d.changed.length)
       await logActivity(db, user, {
         action: "purchase.update", entityType: "purchase", entityId: id, projectId: cur.projectId,
@@ -159,7 +159,7 @@ export async function deletePurchase(user: SessionUser, id: string) {
     );
     await logActivity(db, user, {
       action: "purchase.delete", entityType: "purchase", entityId: id, projectId: cur.projectId,
-      summary: `${purchaseHeading(cur.no)} deleted: ${cur.description} (${Number(cur.amount)})`, previous: comparable(cur),
+      summary: `${purchaseHeading(cur.no)} deleted: ${cur.description} (${Number(cur.total)})`, previous: comparable(cur),
     });
   });
 }
@@ -167,7 +167,7 @@ export async function deletePurchase(user: SessionUser, id: string) {
 
 // ---------------------------------------------------------------- Accounts: purchase expenses, project by project
 // Purchases that are Ordered, Delivered or Paid count as expenses; Planned ones are only shown separately.
-const EXPENSE_SORTS: Record<string, string> = { code: "pr.project_code", name: "pr.project_name", client: "pr.client", spend: "spend", paid: "paid", due: "(coalesce(sum(pu.amount) filter (where pu.status <> 'planned'), 0) - coalesce(sum(pu.amount) filter (where pu.status = 'paid'), 0))" };
+const EXPENSE_SORTS: Record<string, string> = { code: "pr.project_code", name: "pr.project_name", client: "pr.client", spend: "spend", paid: "paid", due: "(coalesce(sum(pu.total_cost) filter (where pu.status <> 'planned'), 0) - coalesce(sum(pu.total_cost) filter (where pu.status = 'paid'), 0))" };
 const canViewCosts = (u: SessionUser) => canViewPurchases(u) || hasPerm(u, PERMS.accountsView) || hasPerm(u, PERMS.accountsManage);
 
 export type PurchaseExpenseProject = { id: string; code: string; name: string; client: string; count: number; spend: number; paid: number; due: number; planned: number };
@@ -187,16 +187,16 @@ export async function listPurchaseExpenses(user: SessionUser, opts: { q?: string
     const r = await db.query(
       `select pr.project_id, pr.project_code, pr.project_name, pr.client, count(*) over()::int as total_rows,
               count(pu.id) filter (where pu.status <> 'planned')::int as n,
-              coalesce(sum(pu.amount) filter (where pu.status <> 'planned'), 0) as spend,
-              coalesce(sum(pu.amount) filter (where pu.status = 'paid'), 0) as paid,
-              coalesce(sum(pu.amount) filter (where pu.status = 'planned'), 0) as planned
+              coalesce(sum(pu.total_cost) filter (where pu.status <> 'planned'), 0) as spend,
+              coalesce(sum(pu.total_cost) filter (where pu.status = 'paid'), 0) as paid,
+              coalesce(sum(pu.total_cost) filter (where pu.status = 'planned'), 0) as planned
          from app_purchase_projects() pr join "proj-dashboard-purchases" pu on pu.project_id = pr.project_id
          ${w} group by pr.project_id, pr.project_code, pr.project_name, pr.client
         order by ${order} limit ${opts.pageSize} offset ${(opts.page - 1) * opts.pageSize}`,
       params,
     );
     const t = (await db.query(
-      `select coalesce(sum(pu.amount) filter (where pu.status <> 'planned'), 0) as spend, coalesce(sum(pu.amount) filter (where pu.status = 'paid'), 0) as paid
+      `select coalesce(sum(pu.total_cost) filter (where pu.status <> 'planned'), 0) as spend, coalesce(sum(pu.total_cost) filter (where pu.status = 'paid'), 0) as paid
          from app_purchase_projects() pr join "proj-dashboard-purchases" pu on pu.project_id = pr.project_id ${w}`,
       params,
     )).rows[0];
@@ -212,10 +212,10 @@ export async function getPurchasesOverview(user: SessionUser) {
   assertView(user);
   return withUser(user.id, async (db) => {
     const proj = (await db.query(`select count(*)::int as n from app_purchase_projects()`)).rows[0].n as number;
-    const t = (await db.query(`select count(*)::int as n, coalesce(sum(amount), 0) as total, count(distinct project_id)::int as with_purchases from "proj-dashboard-purchases"`)).rows[0];
-    const s = (await db.query(`select status as k, count(*)::int as n, coalesce(sum(amount), 0) as total from "proj-dashboard-purchases" group by status`)).rows;
+    const t = (await db.query(`select count(*)::int as n, coalesce(sum(total_cost), 0) as total, count(distinct project_id)::int as with_purchases from "proj-dashboard-purchases"`)).rows[0];
+    const s = (await db.query(`select status as k, count(*)::int as n, coalesce(sum(total_cost), 0) as total from "proj-dashboard-purchases" group by status`)).rows;
     const top = (await db.query(
-      `select pr.project_code, pr.project_name, sum(pu.amount) as total from "proj-dashboard-purchases" pu join app_purchase_projects() pr on pr.project_id = pu.project_id
+      `select pr.project_code, pr.project_name, sum(pu.total_cost) as total from "proj-dashboard-purchases" pu join app_purchase_projects() pr on pr.project_id = pu.project_id
         group by pr.project_code, pr.project_name order by total desc limit 5`,
     )).rows;
     const recent = (await db.query(
