@@ -17,7 +17,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { Pagination } from "@/components/common/pagination";
 import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, rateTone } from "@/lib/tender-constants";
 import { enquirySchema, type EnquiryInput } from "@/lib/enquiry-schema";
 import { createEnquiryAction, deleteEnquiryAction, updateEnquiryAction } from "@/actions/enquiries";
@@ -32,8 +32,8 @@ function EnquiryDialog({ open, enquiry, onClose }: { open: boolean; enquiry: Enq
   const { register, handleSubmit, setError, reset, watch, formState: { errors, isSubmitting } } = useForm<EnquiryInput>({
     resolver: zodResolver(enquirySchema),
     values: enquiry
-      ? { name: enquiry.name, location: enquiry.location ?? "", clientName: enquiry.clientName ?? "", sourcePerson: enquiry.sourcePerson ?? "", workType: enquiry.workType, workTypeOther: enquiry.workTypeOther ?? "", qty: enquiry.qty ?? "", approvedBudget: enquiry.approvedBudget ?? "", predictionRate: enquiry.predictionRate ?? "" }
-      : { name: "", location: "", clientName: "", sourcePerson: "", workType: "civil_pmc", workTypeOther: "", qty: "", approvedBudget: "", predictionRate: "" },
+      ? { enquiryDate: enquiry.date ?? "", name: enquiry.name, location: enquiry.location ?? "", clientName: enquiry.clientName ?? "", sourcePerson: enquiry.sourcePerson ?? "", workType: enquiry.workType, workTypeOther: enquiry.workTypeOther ?? "", qty: enquiry.qty ?? "", approvedBudget: enquiry.approvedBudget ?? "", predictionRate: enquiry.predictionRate ?? "" }
+      : { enquiryDate: new Date().toISOString().slice(0, 10), name: "", location: "", clientName: "", sourcePerson: "", workType: "civil_pmc", workTypeOther: "", qty: "", approvedBudget: "", predictionRate: "" },
   });
   const workType = watch("workType");
 
@@ -61,6 +61,7 @@ function EnquiryDialog({ open, enquiry, onClose }: { open: boolean; enquiry: Enq
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Tender no." htmlFor="code"><Input id="code" className={`${ctl} font-mono`} value={enquiry?.code ?? "Auto-generated on save"} readOnly disabled /></Field>
+            <Field label="Date" htmlFor="enquiryDate" error={errors.enquiryDate?.message}><Input id="enquiryDate" type="date" className={ctl} {...register("enquiryDate")} /></Field>
             <Field label="Tender name" htmlFor="name" required error={errors.name?.message}><Input id="name" className={ctl} {...register("name")} aria-invalid={!!errors.name} /></Field>
             <Field label="Location" htmlFor="location" error={errors.location?.message}><Input id="location" className={ctl} {...register("location")} /></Field>
             <Field label="Client" htmlFor="clientName" error={errors.clientName?.message}><Input id="clientName" className={ctl} {...register("clientName")} /></Field>
@@ -112,6 +113,7 @@ export function EnquiriesTable({ items, total, page, pageSize, canManage }: { it
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-14 text-center whitespace-nowrap">Sl. No.</TableHead>
                 <SortHead id="code" className="whitespace-nowrap">Tender No.</SortHead>
+                <SortHead id="date">Date</SortHead>
                 <SortHead id="name">Tender Name</SortHead>
                 <SortHead id="location">Location</SortHead>
                 <SortHead id="client">Client</SortHead>
@@ -128,6 +130,7 @@ export function EnquiriesTable({ items, total, page, pageSize, canManage }: { it
                 <TableRow key={e.id}>
                   <TableCell className="text-center text-xs tabular-nums text-muted-foreground">{firstNo + i + 1}</TableCell>
                   <TableCell className="font-mono text-xs whitespace-nowrap">{e.code}</TableCell>
+                  <TableCell className="whitespace-nowrap">{e.date ? formatDate(e.date) : <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="min-w-48 font-medium">{e.name}</TableCell>
                   <TableCell className="whitespace-nowrap">{dash(e.location)}</TableCell>
                   <TableCell className="max-w-44 truncate text-muted-foreground" title={e.clientName ?? undefined}>{dash(e.clientName)}</TableCell>

@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const SORTS: Record<string, string> = { code: "pr.project_code", name: "pr.project_name", client: "pr.client", value: "pr.project_value", advance: "advance", total: "total", balance: "balance", updated: "last_update" };
 
-const canView = (u: SessionUser) => hasPerm(u, PERMS.purchasesView) || hasPerm(u, PERMS.purchasesManage) || hasPerm(u, PERMS.accountsView) || hasPerm(u, PERMS.accountsManage);
+const canView = (u: SessionUser) => hasPerm(u, PERMS.projectViewContractValue) || hasPerm(u, PERMS.accountsView) || hasPerm(u, PERMS.accountsManage);
 function parse(raw: unknown) {
   const r = billSchema.safeParse(raw);
   if (!r.success) {
@@ -84,7 +84,7 @@ export async function listProjectBills(user: SessionUser, projectId: string) {
   if (!UUID.test(projectId)) throw new NotFoundError();
   return withUser(user.id, async (db) => {
     const p = (await db.query(`select project_code as code, project_name as name, client, project_value as value from app_bill_projects() where project_id = $1`, [projectId])).rows[0];
-    if (!p) throw new NotFoundError();
+    if (!p) throw new ConflictError("Project bills are recorded on Won projects only.");
     const rows = (await db.query(`select * from "proj-dashboard-project-bills" where project_id = $1 order by kind, bill_no`, [projectId])).rows.map(map);
     const advance = rows.find((b) => b.kind === "advance") ?? null;
     const bills = rows.filter((b) => b.kind === "bill");
@@ -95,7 +95,7 @@ export async function listProjectBills(user: SessionUser, projectId: string) {
       byMonth.set(k, (byMonth.get(k) ?? 0) + Number(b.amount));
     }
     return {
-      code: p.code as string, name: p.name as string, client: p.client as string, value: p.value === null ? null : Number(p.value), canManage: hasPerm(user, PERMS.purchasesManage),
+      code: p.code as string, name: p.name as string, client: p.client as string, value: p.value === null ? null : Number(p.value), canManage: hasPerm(user, PERMS.projectEditContractValue),
       advance, bills, total, balance: p.value === null ? null : Number(p.value) - total,
       months: [...byMonth.entries()].sort(([a], [b]) => (a === "none" ? 1 : b === "none" ? -1 : a.localeCompare(b))).map(([month, amount]) => ({ month, amount })),
     };
@@ -111,7 +111,7 @@ async function assertWon(db: Parameters<Parameters<typeof withUser>[1]>[0], proj
 
 /** Add a billing, or set the (single) advance paid of a project. */
 export async function createBill(user: SessionUser, projectId: string, raw: unknown, kindIn: BillKind = "bill") {
-  assertPerm(user, PERMS.purchasesManage);
+  assertPerm(user, PERMS.projectEditContractValue);
   const kind = asBillKind(kindIn);
   const i = parse(raw);
   return withUser(user.id, async (db) => {
@@ -138,7 +138,7 @@ export async function createBill(user: SessionUser, projectId: string, raw: unkn
 }
 
 export async function updateBill(user: SessionUser, id: string, raw: unknown) {
-  assertPerm(user, PERMS.purchasesManage);
+  assertPerm(user, PERMS.projectEditContractValue);
   if (!UUID.test(id)) throw new NotFoundError();
   const i = parse(raw);
   return withUser(user.id, async (db) => {
@@ -158,7 +158,7 @@ export async function updateBill(user: SessionUser, id: string, raw: unknown) {
 }
 
 export async function deleteBill(user: SessionUser, id: string) {
-  assertPerm(user, PERMS.purchasesManage);
+  assertPerm(user, PERMS.projectEditContractValue);
   if (!UUID.test(id)) throw new NotFoundError();
   return withUser(user.id, async (db) => {
     const row = (await db.query(`select * from "proj-dashboard-project-bills" where id = $1`, [id])).rows[0];

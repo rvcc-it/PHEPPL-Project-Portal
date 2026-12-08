@@ -4,6 +4,7 @@ import { TENDER_WORK_TYPES } from "@/lib/tender-constants";
 // Shared by the browser form (React Hook Form) and the server (every action re-validates).
 export const enquirySchema = z
   .object({
+    enquiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").or(z.literal("")),
     name: z.string().trim().min(2, "Tender name is required").max(200),
     location: z.string().trim().max(120),
     clientName: z.string().trim().max(200),

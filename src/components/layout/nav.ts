@@ -56,7 +56,6 @@ export function buildNav(user: PermissionHolder): NavItem[] {
         { href: "/purchases/overview", label: "Overview", icon: "overview" },
         { href: "/purchases/updates", label: "Purchase Updates", icon: "purchaseupdates" },
         { href: "/purchases/subcontracts", label: "Sub Contract Expenses", icon: "subcontracts" },
-        { href: "/purchases/bills", label: "Project Bill", icon: "bills" },
       ],
     },
     {
