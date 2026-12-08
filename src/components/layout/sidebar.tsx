@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 const ICONS: Record<NavIcon, typeof Bell> = {
   overview: LayoutDashboard, marketing: Megaphone, projects: FolderKanban, documents: FileText, reports: BarChart3,
-  design: PencilRuler, production: Factory, audit: ScrollText, hr: UsersRound, staff: UserRound, assets: Boxes, accounts: Wallet, expenses: Receipt, purchases: ShoppingCart, purchaseupdates: ClipboardList, subcontracts: Handshake, enquiries: ClipboardPen, purchaseexpenses: ShoppingCart, users: Users, notifications: Bell, settings: Settings,
+  design: PencilRuler, production: Factory, audit: ScrollText, hr: UsersRound, staff: UserRound, assets: Boxes, accounts: Wallet, expenses: Receipt, purchases: ShoppingCart, purchaseupdates: ClipboardList, subcontracts: Handshake, bills: FileText, enquiries: ClipboardPen, purchaseexpenses: ShoppingCart, users: Users, notifications: Bell, settings: Settings,
 };
 
 const linkCls = (active: boolean, narrow: boolean, child = false) =>

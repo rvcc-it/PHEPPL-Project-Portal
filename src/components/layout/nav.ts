@@ -1,6 +1,6 @@
 import { PERMS, hasPerm, hasProjectAccess, type PermissionHolder } from "@/lib/permissions";
 
-export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "accounts" | "expenses" | "purchases" | "purchaseupdates" | "enquiries" | "subcontracts" | "purchaseexpenses" | "users" | "notifications" | "settings";
+export type NavIcon = "overview" | "marketing" | "design" | "production" | "audit" | "projects" | "documents" | "reports" | "hr" | "staff" | "assets" | "accounts" | "expenses" | "purchases" | "purchaseupdates" | "enquiries" | "subcontracts" | "bills" | "purchaseexpenses" | "users" | "notifications" | "settings";
 export type NavChild = { href: string; label: string; icon: NavIcon };
 /** `matches`: every path prefix that belongs to this group (defaults to `href`); used to keep the group open/highlighted. */
 export type NavItem = { href: string; label: string; icon: NavIcon; show: boolean; children?: NavChild[]; matches?: string[] };
@@ -56,6 +56,7 @@ export function buildNav(user: PermissionHolder): NavItem[] {
         { href: "/purchases/overview", label: "Overview", icon: "overview" },
         { href: "/purchases/updates", label: "Purchase Updates", icon: "purchaseupdates" },
         { href: "/purchases/subcontracts", label: "Sub Contract Expenses", icon: "subcontracts" },
+        { href: "/purchases/bills", label: "Project Bill", icon: "bills" },
       ],
     },
     {
@@ -64,6 +65,7 @@ export function buildNav(user: PermissionHolder): NavItem[] {
         { href: "/accounts/overview", label: "Overview", icon: "overview" },
         { href: "/accounts/expenses", label: "Company Expenses", icon: "expenses" },
         { href: "/accounts/purchases", label: "Purchase & Sub Contract Expenses", icon: "purchaseexpenses" },
+        { href: "/accounts/bills", label: "Project Bills", icon: "bills" },
       ],
     },
     { href: "/users", label: "Users & Access", icon: "users", show: hasPerm(user, PERMS.userView) || hasPerm(user, PERMS.userManage) },

@@ -144,6 +144,16 @@ export async function getAccountsOverview(user: SessionUser) {
       `select pr.project_code, pr.project_name, sum(pu.total_cost) as spend from "proj-dashboard-purchases" pu join app_purchase_projects() pr on pr.project_id = pu.project_id
         where pu.status <> 'planned' group by pr.project_code, pr.project_name order by spend desc limit 5`,
     )).rows;
+    const bl = (await db.query(
+      `select coalesce(sum(amount), 0) as total, coalesce(sum(amount) filter (where kind = 'advance'), 0) as advance,
+              coalesce(sum(amount) filter (where date_trunc('month', coalesce(bill_date, created_at::date)) = date_trunc('month', current_date)), 0) as month, count(distinct project_id)::int as projects
+         from "proj-dashboard-project-bills"`,
+    )).rows[0];
+    const blValue = (await db.query(`select coalesce(sum(project_value), 0) as v, count(*)::int as n from app_bill_projects()`)).rows[0];
+    const blTop = (await db.query(
+      `select pr.project_code, pr.project_name, sum(b.amount) as total from "proj-dashboard-project-bills" b join app_bill_projects() pr on pr.project_id = b.project_id
+        group by pr.project_code, pr.project_name order by total desc limit 5`,
+    )).rows;
     const payroll = canSeePayroll
       ? Number((await db.query(`select coalesce(sum(coalesce(salary,0) + coalesce(other_expenses,0)),0) as s from "proj-dashboard-staff" where status = 'active'`)).rows[0].s)
       : null;
@@ -151,6 +161,8 @@ export async function getAccountsOverview(user: SessionUser) {
       thisMonth, lastMonth, ytd, payroll,
       purchases: { month: Number(pm.month), spend: Number(pm.spend), sub: Number(pm.sub_spend), paid: Number(pm.paid), due: Number(pm.spend) - Number(pm.paid), planned: Number(pm.planned),
         top: topPurchases.map((r) => ({ code: r.project_code as string, name: r.project_name as string, spend: Number(r.spend) })) },
+      bills: { total: Number(bl.total), advance: Number(bl.advance), month: Number(bl.month), projects: bl.projects as number, value: Number(blValue.v), wonProjects: blValue.n as number,
+        top: blTop.map((r) => ({ code: r.project_code as string, name: r.project_name as string, total: Number(r.total) })) },
       categories: EXPENSE_CATEGORIES.map((k) => ({ key: k, amount: Number(byCategory.find((r) => r.k === k)?.s ?? 0) })),
       months: months.map((r) => ({ month: r.k as string, amount: Number(r.s) })),
       recent: recent.map(map),
