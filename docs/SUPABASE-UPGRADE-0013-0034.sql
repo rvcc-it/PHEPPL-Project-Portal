@@ -730,4 +730,11 @@ end $$;
 
 insert into "proj-dashboard-migrations"(name) values ('0033_project_bills.sql') on conflict do nothing;
 
+-- 0034: Tender Enquiries - quantity (free text, e.g. "275 MT") and approved budget.
+
+alter table "proj-dashboard-tender-enquiries" add column if not exists qty text check (qty is null or length(qty) <= 100);
+alter table "proj-dashboard-tender-enquiries" add column if not exists approved_budget numeric(14,2) check (approved_budget is null or approved_budget >= 0);
+
+insert into "proj-dashboard-migrations"(name) values ('0034_enquiry_qty_budget.sql') on conflict do nothing;
+
 commit;

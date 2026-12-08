@@ -17,6 +17,7 @@ import { NativeSelect } from "@/components/common/native-select";
 import { Pagination } from "@/components/common/pagination";
 import { SearchInput } from "@/components/common/search-input";
 import { SortHead } from "@/components/common/sort-head";
+import { formatMoney } from "@/lib/format";
 import { TENDER_WORK_TYPES, TENDER_WORK_TYPE_LABEL, rateTone } from "@/lib/tender-constants";
 import { enquirySchema, type EnquiryInput } from "@/lib/enquiry-schema";
 import { createEnquiryAction, deleteEnquiryAction, updateEnquiryAction } from "@/actions/enquiries";
@@ -31,8 +32,8 @@ function EnquiryDialog({ open, enquiry, onClose }: { open: boolean; enquiry: Enq
   const { register, handleSubmit, setError, reset, watch, formState: { errors, isSubmitting } } = useForm<EnquiryInput>({
     resolver: zodResolver(enquirySchema),
     values: enquiry
-      ? { name: enquiry.name, location: enquiry.location ?? "", clientName: enquiry.clientName ?? "", sourcePerson: enquiry.sourcePerson ?? "", workType: enquiry.workType, workTypeOther: enquiry.workTypeOther ?? "", predictionRate: enquiry.predictionRate ?? "" }
-      : { name: "", location: "", clientName: "", sourcePerson: "", workType: "civil_pmc", workTypeOther: "", predictionRate: "" },
+      ? { name: enquiry.name, location: enquiry.location ?? "", clientName: enquiry.clientName ?? "", sourcePerson: enquiry.sourcePerson ?? "", workType: enquiry.workType, workTypeOther: enquiry.workTypeOther ?? "", qty: enquiry.qty ?? "", approvedBudget: enquiry.approvedBudget ?? "", predictionRate: enquiry.predictionRate ?? "" }
+      : { name: "", location: "", clientName: "", sourcePerson: "", workType: "civil_pmc", workTypeOther: "", qty: "", approvedBudget: "", predictionRate: "" },
   });
   const workType = watch("workType");
 
@@ -64,6 +65,8 @@ function EnquiryDialog({ open, enquiry, onClose }: { open: boolean; enquiry: Enq
             <Field label="Location" htmlFor="location" error={errors.location?.message}><Input id="location" className={ctl} {...register("location")} /></Field>
             <Field label="Client" htmlFor="clientName" error={errors.clientName?.message}><Input id="clientName" className={ctl} {...register("clientName")} /></Field>
             <Field label="Source person" htmlFor="sourcePerson" error={errors.sourcePerson?.message}><Input id="sourcePerson" className={ctl} {...register("sourcePerson")} /></Field>
+            <Field label="Qty" htmlFor="qty" error={errors.qty?.message} hint="e.g. 275 MT"><Input id="qty" className={ctl} maxLength={100} {...register("qty")} /></Field>
+            <Field label="Approved budget (INR)" htmlFor="approvedBudget" error={errors.approvedBudget?.message}><Input id="approvedBudget" inputMode="decimal" className={ctl} placeholder="0.00" {...register("approvedBudget")} aria-invalid={!!errors.approvedBudget} /></Field>
             <Field label="Prediction rate (%)" htmlFor="predictionRate" error={errors.predictionRate?.message} hint="Chance of winning this tender, 0 – 100.">
               <Input id="predictionRate" inputMode="decimal" className={ctl} placeholder="e.g. 60" {...register("predictionRate")} aria-invalid={!!errors.predictionRate} />
             </Field>
@@ -113,6 +116,8 @@ export function EnquiriesTable({ items, total, page, pageSize, canManage }: { it
                 <SortHead id="location">Location</SortHead>
                 <SortHead id="client">Client</SortHead>
                 <SortHead id="source" className="whitespace-nowrap">Source Person</SortHead>
+                <SortHead id="qty" className="whitespace-nowrap">Qty</SortHead>
+                <SortHead id="budget" className="whitespace-nowrap">Approved Budget</SortHead>
                 <SortHead id="type" className="whitespace-nowrap">Type of Work</SortHead>
                 <SortHead id="rate" className="whitespace-nowrap">Prediction Rate</SortHead>
                 {canManage && <th className="w-10" aria-label="Actions" />}
@@ -127,6 +132,8 @@ export function EnquiriesTable({ items, total, page, pageSize, canManage }: { it
                   <TableCell className="whitespace-nowrap">{dash(e.location)}</TableCell>
                   <TableCell className="max-w-44 truncate text-muted-foreground" title={e.clientName ?? undefined}>{dash(e.clientName)}</TableCell>
                   <TableCell className="whitespace-nowrap">{dash(e.sourcePerson)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{dash(e.qty)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{e.approvedBudget === null ? <span className="text-muted-foreground">—</span> : formatMoney(e.approvedBudget)}</TableCell>
                   <TableCell className="whitespace-nowrap">{e.workType === "other" ? `Others – ${e.workTypeOther ?? ""}` : TENDER_WORK_TYPE_LABEL[e.workType]}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     {e.predictionRate === null ? <span className="text-muted-foreground">—</span> : <span className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${rateTone(Number(e.predictionRate))}`}>{Number(e.predictionRate)}%</span>}

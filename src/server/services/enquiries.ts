@@ -9,12 +9,12 @@ import { diff, logActivity } from "@/server/activity";
 
 export type Enquiry = {
   id: string; code: string; name: string; location: string | null; clientName: string | null; sourcePerson: string | null;
-  workType: TenderWorkType; workTypeOther: string | null; predictionRate: string | null; updatedAt: string;
+  workType: TenderWorkType; workTypeOther: string | null; qty: string | null; approvedBudget: string | null; predictionRate: string | null; updatedAt: string;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SORTS: Record<string, string> = {
-  code: "e.code", name: "e.name", location: "e.location", client: "e.client_name", source: "e.source_person", type: "e.work_type", rate: "e.prediction_rate", updated: "e.updated_at",
+  code: "e.code", name: "e.name", location: "e.location", client: "e.client_name", source: "e.source_person", qty: "e.qty", budget: "e.approved_budget", type: "e.work_type", rate: "e.prediction_rate", updated: "e.updated_at",
 };
 const nul = (s: string) => (s ? s : null);
 
@@ -34,14 +34,15 @@ function parse(raw: unknown) {
 const map = (x: Record<string, unknown>): Enquiry => ({
   id: x.id as string, code: x.code as string, name: x.name as string, location: (x.location as string | null) ?? null, clientName: (x.client_name as string | null) ?? null,
   sourcePerson: (x.source_person as string | null) ?? null, workType: x.work_type as TenderWorkType, workTypeOther: (x.work_type_other as string | null) ?? null,
+  qty: (x.qty as string | null) ?? null, approvedBudget: x.approved_budget === null || x.approved_budget === undefined ? null : String(Number(x.approved_budget)),
   predictionRate: x.prediction_rate === null || x.prediction_rate === undefined ? null : String(Number(x.prediction_rate)), updatedAt: x.updated_at as string,
 });
 const comparable = (e: Enquiry) => ({
   name: e.name, location: e.location ?? "", clientName: e.clientName ?? "", sourcePerson: e.sourcePerson ?? "", workType: e.workType,
-  workTypeOther: e.workTypeOther ?? "", predictionRate: e.predictionRate ?? "",
+  workTypeOther: e.workTypeOther ?? "", qty: e.qty ?? "", approvedBudget: e.approvedBudget ?? "", predictionRate: e.predictionRate ?? "",
 });
 const incoming = (i: ReturnType<typeof parse>) => ({
-  name: i.name, location: i.location, clientName: i.clientName, sourcePerson: i.sourcePerson, workType: i.workType, workTypeOther: i.workTypeOther,
+  name: i.name, location: i.location, clientName: i.clientName, sourcePerson: i.sourcePerson, workType: i.workType, workTypeOther: i.workTypeOther, qty: i.qty, approvedBudget: i.approvedBudget === "" ? "" : String(Number(i.approvedBudget)),
   predictionRate: i.predictionRate === "" ? "" : String(Number(i.predictionRate)),
 });
 
@@ -52,7 +53,7 @@ export async function listEnquiries(user: SessionUser, opts: { q?: string; page:
   const q = opts.q?.trim();
   if (q) {
     params.push(`%${q.replace(/[%_\\]/g, "\\$&")}%`);
-    where.push(`(e.code ilike $1 or e.name ilike $1 or e.client_name ilike $1 or e.location ilike $1 or e.source_person ilike $1)`);
+    where.push(`(e.code ilike $1 or e.name ilike $1 or e.client_name ilike $1 or e.qty ilike $1 or e.location ilike $1 or e.source_person ilike $1)`);
   }
   const w = where.length ? `where ${where.join(" and ")}` : "";
   const order = `${SORTS[opts.sort] ?? SORTS.code} ${opts.dir === "asc" ? "asc" : "desc"} nulls last, e.code desc`;
@@ -78,9 +79,9 @@ export async function createEnquiry(user: SessionUser, raw: unknown) {
   return withUser(user.id, async (db) => {
     const code = await nextCode(db);
     const r = await db.query(
-      `insert into "proj-dashboard-tender-enquiries" (code, name, location, client_name, source_person, work_type, work_type_other, prediction_rate, created_by, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) returning id`,
-      [code, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), nul(i.predictionRate), user.id],
+      `insert into "proj-dashboard-tender-enquiries" (code, name, location, client_name, source_person, work_type, work_type_other, prediction_rate, created_by, updated_by, qty, approved_budget)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,$11) returning id`,
+      [code, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), nul(i.predictionRate), user.id, nul(i.qty), nul(i.approvedBudget)],
     );
     await logActivity(db, user, { action: "enquiry.create", entityType: "tender_enquiry", entityId: r.rows[0].id, summary: `Created tender enquiry ${code} – ${i.name}`, next: incoming(i) });
     return { id: r.rows[0].id as string, code };
@@ -96,8 +97,8 @@ export async function updateEnquiry(user: SessionUser, id: string, raw: unknown)
     if (!row) throw new NotFoundError();
     const cur = map(row);
     const u = await db.query(
-      `update "proj-dashboard-tender-enquiries" set name=$2, location=$3, client_name=$4, source_person=$5, work_type=$6, work_type_other=$7, prediction_rate=$8, updated_by=$9 where id=$1`,
-      [id, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), nul(i.predictionRate), user.id],
+      `update "proj-dashboard-tender-enquiries" set name=$2, location=$3, client_name=$4, source_person=$5, work_type=$6, work_type_other=$7, prediction_rate=$8, updated_by=$9, qty=$10, approved_budget=$11 where id=$1`,
+      [id, i.name, nul(i.location), nul(i.clientName), nul(i.sourcePerson), i.workType, nul(i.workTypeOther), nul(i.predictionRate), user.id, nul(i.qty), nul(i.approvedBudget)],
     );
     if (u.rowCount === 0) throw new ForbiddenError();
     const d = diff(comparable(cur), incoming(i));

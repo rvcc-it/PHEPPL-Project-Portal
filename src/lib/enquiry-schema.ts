@@ -10,6 +10,8 @@ export const enquirySchema = z
     sourcePerson: z.string().trim().max(200),
     workType: z.enum(TENDER_WORK_TYPES, "Select a type of work"),
     workTypeOther: z.string().trim().max(120),
+    qty: z.string().trim().max(100),
+    approvedBudget: z.string().trim().regex(/^(\d{1,12}(\.\d{1,2})?)?$/, "Enter a valid amount (max 2 decimals)"),
     predictionRate: z.string().trim().regex(/^(\d{1,3}(\.\d{1,2})?)?$/, "Enter a percentage (max 2 decimals)"),
   })
   .superRefine((v, ctx) => {
