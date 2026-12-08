@@ -62,7 +62,7 @@ export function buildNav(user: PermissionHolder): NavItem[] {
       children: [
         { href: "/accounts/overview", label: "Overview", icon: "overview" },
         { href: "/accounts/expenses", label: "Company Expenses", icon: "expenses" },
-        { href: "/accounts/purchases", label: "Purchase Expenses", icon: "purchaseexpenses" },
+        { href: "/accounts/purchases", label: "Purchase & Sub Contract Expenses", icon: "purchaseexpenses" },
       ],
     },
     { href: "/users", label: "Users & Access", icon: "users", show: hasPerm(user, PERMS.userView) || hasPerm(user, PERMS.userManage) },

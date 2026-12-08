@@ -7,7 +7,7 @@ import { listPurchaseExpenses } from "@/server/services/purchases";
 import { PERMS, hasPerm } from "@/lib/permissions";
 import { listParams, str, type SP } from "@/lib/search-params";
 
-export const metadata: Metadata = { title: "Purchase Expenses" };
+export const metadata: Metadata = { title: "Purchase & Sub Contract Expenses" };
 
 export default async function PurchaseExpensesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePageUser();
@@ -16,7 +16,7 @@ export default async function PurchaseExpensesPage({ searchParams }: { searchPar
   const data = await listPurchaseExpenses(user, { q: str(sp.q), ...listParams(sp, "spend") });
   return (
     <>
-      <PageHeader title="Purchase Expenses" description="What has been purchased for each Won project. Ordered, delivered and paid purchases count as expenses; they are updated in the Purchases section." />
+      <PageHeader title="Purchase & Sub Contract Expenses" description="What has been purchased and sub contracted for each Won project. Ordered, delivered and paid entries count as expenses; they are updated in the Purchases section." />
       <PurchaseExpensesTable items={data.items} total={data.total} page={data.page} pageSize={data.pageSize} spend={data.spend} paid={data.paid} />
     </>
   );

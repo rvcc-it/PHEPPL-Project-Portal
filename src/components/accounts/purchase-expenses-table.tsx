@@ -23,7 +23,7 @@ export function PurchaseExpensesTable({ items, total, page, pageSize, spend, pai
         <SearchInput placeholder="Search project code, name, client…" className="w-full sm:w-80" />
       </div>
       {items.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="No purchase expenses yet" description="Purchases recorded on Won projects in the Purchases section appear here, project by project." />
+        <EmptyState icon={ShoppingCart} title="No purchase or sub contract expenses yet" description="Purchases and sub contracts recorded on Won projects in the Purchases section appear here, project by project." />
       ) : (
         <div className="overflow-x-auto">
           <Table>
@@ -33,11 +33,12 @@ export function PurchaseExpensesTable({ items, total, page, pageSize, spend, pai
                 <SortHead id="code" className="whitespace-nowrap">Project Code</SortHead>
                 <SortHead id="name">Project Name</SortHead>
                 <SortHead id="client">Client</SortHead>
-                <th className="px-2 text-center text-xs font-medium whitespace-nowrap text-muted-foreground">Purchases</th>
-                <SortHead id="spend" className="whitespace-nowrap">Total Purchases</SortHead>
+                <th className="px-2 text-right text-xs font-medium whitespace-nowrap text-muted-foreground">Purchases</th>
+                <th className="px-2 text-right text-xs font-medium whitespace-nowrap text-muted-foreground">Sub Contracts</th>
+                <SortHead id="spend" className="whitespace-nowrap">Total Expenses</SortHead>
                 <SortHead id="paid" className="whitespace-nowrap">Paid</SortHead>
                 <SortHead id="due" className="whitespace-nowrap">To Be Paid</SortHead>
-                <th className="px-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground">Planned (not ordered)</th>
+                <th className="px-2 text-right text-xs font-medium whitespace-nowrap text-muted-foreground">Planned (not ordered)</th>
                 <th className="w-20 px-2" aria-label="Details" />
               </TableRow>
             </TableHeader>
@@ -48,7 +49,8 @@ export function PurchaseExpensesTable({ items, total, page, pageSize, spend, pai
                   <TableCell className="font-mono text-xs whitespace-nowrap">{p.code}</TableCell>
                   <TableCell className="min-w-48 font-medium">{p.name}</TableCell>
                   <TableCell className="max-w-44 truncate text-muted-foreground" title={p.client}>{p.client}</TableCell>
-                  <TableCell className="text-center tabular-nums">{p.count}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMoney(p.purchases)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMoney(p.subContracts)}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">{formatMoney(p.spend)}</TableCell>
                   <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMoney(p.paid)}</TableCell>
                   <TableCell className={`text-right tabular-nums whitespace-nowrap ${p.due > 0 ? "font-medium text-amber-600 dark:text-amber-300" : "text-muted-foreground"}`}>{formatMoney(p.due)}</TableCell>
@@ -69,10 +71,15 @@ export function PurchaseExpensesTable({ items, total, page, pageSize, spend, pai
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Purchases – {open?.code}</DialogTitle>
+            <DialogTitle>Purchases & Sub Contracts – {open?.code}</DialogTitle>
             <DialogDescription>{open?.name}</DialogDescription>
           </DialogHeader>
-          {open && <PurchasesPanel projectId={open.id} />}
+          {open && (
+            <div className="grid gap-6">
+              <div><h3 className="mb-2 text-sm font-semibold">Purchases</h3><PurchasesPanel projectId={open.id} mode="accounts" /></div>
+              <div><h3 className="mb-2 text-sm font-semibold">Sub Contracts</h3><PurchasesPanel projectId={open.id} kind="subcontract" mode="accounts" /></div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </section>

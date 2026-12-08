@@ -23,7 +23,7 @@ export default async function AccountsOverviewPage() {
     },
     { label: "Last month's expenses", value: formatMoney(o.lastMonth), icon: CalendarDays },
     { label: "Year to date", value: formatMoney(o.ytd), hint: "Expenses entered since January", icon: CalendarRange },
-    { label: "Purchase expenses (this month)", value: formatMoney(o.purchases.month), hint: `All purchases ${formatMoney(o.purchases.spend)} · to be paid ${formatMoney(o.purchases.due)}`, icon: ShoppingCart },
+    { label: "Purchase & sub contract expenses (this month)", value: formatMoney(o.purchases.month), hint: `All ${formatMoney(o.purchases.spend)} (sub contracts ${formatMoney(o.purchases.sub)}) · to be paid ${formatMoney(o.purchases.due)}`, icon: ShoppingCart },
     ...(o.payroll !== null
       ? [{ label: "Monthly payroll", value: formatMoney(o.payroll), hint: `Total company cost this month: ${formatMoney(o.payroll + o.thisMonth + o.purchases.month)}`, icon: UsersRound } satisfies OverviewStat]
       : [{ label: "Entries this month", value: o.categories.filter((c) => c.amount > 0).length, hint: "Expense types with an amount", icon: TrendingUp } satisfies OverviewStat]),
@@ -35,7 +35,7 @@ export default async function AccountsOverviewPage() {
         stats={stats}
         breakdowns={[
           { title: "This month by expense type", rows: o.categories.map((c) => ({ label: EXPENSE_CATEGORY_LABEL[c.key], value: c.amount, text: formatMoney(c.amount) })) },
-          { title: "Purchase expenses by project (top 5)", rows: o.purchases.top.length ? o.purchases.top.map((t) => ({ label: `${t.code} – ${t.name}`, value: t.spend, text: formatMoney(t.spend) })) : [{ label: "No purchases yet", value: 0, text: "—" }] },
+          { title: "Purchase & sub contract expenses by project (top 5)", rows: o.purchases.top.length ? o.purchases.top.map((t) => ({ label: `${t.code} – ${t.name}`, value: t.spend, text: formatMoney(t.spend) })) : [{ label: "No purchases yet", value: 0, text: "—" }] },
           { title: "Last 6 months", rows: o.months.map((m) => ({ label: monthLabel(m.month), value: m.amount, text: formatMoney(m.amount) })) },
         ]}
         recent={{
@@ -44,7 +44,7 @@ export default async function AccountsOverviewPage() {
         }}
         links={[
           { href: "/accounts/expenses", label: "Company Expenses", description: "Add and review monthly expenses", icon: Receipt },
-          { href: "/accounts/purchases", label: "Purchase Expenses", description: "Purchases on Won projects, project by project", icon: ShoppingCart },
+          { href: "/accounts/purchases", label: "Purchase & Sub Contract Expenses", description: "Purchases and sub contracts on Won projects, project by project", icon: ShoppingCart },
         ]}
       />
     </>

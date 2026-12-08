@@ -135,20 +135,21 @@ export async function getAccountsOverview(user: SessionUser) {
     const recent = (await db.query(`select * from "proj-dashboard-company-expenses" e order by e.updated_at desc limit 5`)).rows;
     const pm = (await db.query(
       `select coalesce(sum(total_cost) filter (where status <> 'planned' and date_trunc('month', coalesce(purchase_date, created_at::date)) = date_trunc('month', current_date)), 0) as month,
-              coalesce(sum(total_cost) filter (where status <> 'planned'), 0) as spend, coalesce(sum(total_cost) filter (where status = 'paid'), 0) as paid,
+              coalesce(sum(total_cost) filter (where status <> 'planned'), 0) as spend,
+              coalesce(sum(total_cost) filter (where status <> 'planned' and kind = 'subcontract'), 0) as sub_spend, coalesce(sum(total_cost) filter (where status = 'paid'), 0) as paid,
               coalesce(sum(total_cost) filter (where status = 'planned'), 0) as planned
-         from "proj-dashboard-purchases" where kind = 'purchase'`,
+         from "proj-dashboard-purchases"`,
     )).rows[0];
     const topPurchases = (await db.query(
       `select pr.project_code, pr.project_name, sum(pu.total_cost) as spend from "proj-dashboard-purchases" pu join app_purchase_projects() pr on pr.project_id = pu.project_id
-        where pu.kind = 'purchase' and pu.status <> 'planned' group by pr.project_code, pr.project_name order by spend desc limit 5`,
+        where pu.status <> 'planned' group by pr.project_code, pr.project_name order by spend desc limit 5`,
     )).rows;
     const payroll = canSeePayroll
       ? Number((await db.query(`select coalesce(sum(coalesce(salary,0) + coalesce(other_expenses,0)),0) as s from "proj-dashboard-staff" where status = 'active'`)).rows[0].s)
       : null;
     return {
       thisMonth, lastMonth, ytd, payroll,
-      purchases: { month: Number(pm.month), spend: Number(pm.spend), paid: Number(pm.paid), due: Number(pm.spend) - Number(pm.paid), planned: Number(pm.planned),
+      purchases: { month: Number(pm.month), spend: Number(pm.spend), sub: Number(pm.sub_spend), paid: Number(pm.paid), due: Number(pm.spend) - Number(pm.paid), planned: Number(pm.planned),
         top: topPurchases.map((r) => ({ code: r.project_code as string, name: r.project_name as string, spend: Number(r.spend) })) },
       categories: EXPENSE_CATEGORIES.map((k) => ({ key: k, amount: Number(byCategory.find((r) => r.k === k)?.s ?? 0) })),
       months: months.map((r) => ({ month: r.k as string, amount: Number(r.s) })),
