@@ -4,7 +4,7 @@ import type { SessionUser } from "@/server/session-user";
 
 export type ActivityEvent = {
   action: string; // e.g. project.create, document.upload
-  entityType: "project" | "document" | "user" | "role" | "category" | "member" | "setting" | "report" | "filter" | "tender" | "staff" | "asset" | "expense" | "purchase";
+  entityType: "project" | "document" | "user" | "role" | "category" | "member" | "setting" | "report" | "filter" | "tender" | "staff" | "asset" | "expense" | "purchase" | "tender_enquiry";
   entityId?: string | null;
   projectId?: string | null;
   documentId?: string | null;

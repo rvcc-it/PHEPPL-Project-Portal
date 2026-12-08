@@ -116,3 +116,6 @@ export const APPROVAL_BADGE: Record<ApprovalStatus, string> = {
   approved: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
   rejected: "bg-red-500/10 text-red-600 dark:text-red-300",
 };
+
+/** Colour of a prediction rate (chance of winning, %): green = likely, amber = maybe, red = unlikely. */
+export const rateTone = (r: number) => (r >= 70 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" : r >= 40 ? "bg-amber-500/10 text-amber-600 dark:text-amber-300" : "bg-red-500/10 text-red-600 dark:text-red-300");

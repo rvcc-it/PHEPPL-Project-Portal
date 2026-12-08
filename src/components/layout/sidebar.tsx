@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell, BarChart3, Boxes, ClipboardList, Handshake, Receipt, ShoppingCart, Wallet, ChevronDown, Factory, FileText, FolderKanban, LayoutDashboard, Megaphone, PanelLeftClose, PanelLeftOpen, PencilRuler, ScrollText, Settings, UserRound, Users, UsersRound,
+  Bell, BarChart3, Boxes, ClipboardList, ClipboardPen, Handshake, Receipt, ShoppingCart, Wallet, ChevronDown, Factory, FileText, FolderKanban, LayoutDashboard, Megaphone, PanelLeftClose, PanelLeftOpen, PencilRuler, ScrollText, Settings, UserRound, Users, UsersRound,
 } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 const ICONS: Record<NavIcon, typeof Bell> = {
   overview: LayoutDashboard, marketing: Megaphone, projects: FolderKanban, documents: FileText, reports: BarChart3,
-  design: PencilRuler, production: Factory, audit: ScrollText, hr: UsersRound, staff: UserRound, assets: Boxes, accounts: Wallet, expenses: Receipt, purchases: ShoppingCart, purchaseupdates: ClipboardList, subcontracts: Handshake, purchaseexpenses: ShoppingCart, users: Users, notifications: Bell, settings: Settings,
+  design: PencilRuler, production: Factory, audit: ScrollText, hr: UsersRound, staff: UserRound, assets: Boxes, accounts: Wallet, expenses: Receipt, purchases: ShoppingCart, purchaseupdates: ClipboardList, subcontracts: Handshake, enquiries: ClipboardPen, purchaseexpenses: ShoppingCart, users: Users, notifications: Bell, settings: Settings,
 };
 
 const linkCls = (active: boolean, narrow: boolean, child = false) =>
