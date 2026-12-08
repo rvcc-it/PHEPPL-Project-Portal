@@ -1,4 +1,4 @@
-import { Activity, Factory, Link2, ListChecks, PencilRuler, Trophy } from "lucide-react";
+import { Activity, CheckCircle2, Clock, Factory, Link2, ListChecks, PencilRuler, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ForbiddenNotice } from "@/components/common/forbidden-notice";
 import { ModuleOverview } from "@/components/common/module-overview";
@@ -10,11 +10,11 @@ import { TENDER_STATUS_BADGE, TENDER_STATUS_LABEL, TENDER_WORK_TYPE_LABEL, type 
 
 const COPY = {
   design: {
-    name: "Design Department", base: "/design", icon: PencilRuler, noun: "design records",
+    name: "Design Department", short: "Design", base: "/design", icon: PencilRuler, noun: "design records",
     scope: "every record from Marketing & Tender, worked stage by stage (one action per meeting).",
   },
   production: {
-    name: "Production Department", base: "/production", icon: Factory, noun: "production records",
+    name: "Production Department", short: "Production", base: "/production", icon: Factory, noun: "production records",
     scope: "Won records the Design Department has sent to Production, worked stage by stage.",
   },
 } as const;
@@ -36,8 +36,14 @@ export async function DepartmentOverviewPage({ dept }: { dept: Department }) {
           { label: "Open", value: open, hint: "Not yet won or lost", icon: Activity },
           { label: "Won", value: won, hint: "Converted to projects", icon: Trophy, tone: "good" },
           { label: "Links added", value: o.links, icon: Link2 },
+          { label: "Task actions – Pending", value: o.pending, hint: `Records currently with ${c.short}`, icon: Clock, tone: o.pending > 0 ? "warn" : "good" },
+          { label: "Task actions – Completed", value: o.completed, hint: "Records now with another department", icon: CheckCircle2, tone: "good" },
         ]}
-        breakdowns={[{ title: "Records by status", rows: o.byStatus.map((s) => ({ label: TENDER_STATUS_LABEL[s.status], value: s.n, badge: TENDER_STATUS_BADGE[s.status] })) }]}
+        breakdowns={[
+          { title: "Task actions", rows: [{ label: "Pending", value: o.pending, text: `${o.pending}`, badge: "bg-amber-500/10 text-amber-600 dark:text-amber-300" }, { label: "Completed", value: o.completed, text: `${o.completed}`, badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" }] },
+          { title: "Records by status", rows: o.byStatus.map((s) => ({ label: TENDER_STATUS_LABEL[s.status], value: s.n, badge: TENDER_STATUS_BADGE[s.status] })) },
+          { title: "Pending actions (with this department)", rows: o.pendingList.length ? o.pendingList.map((p) => ({ label: `${p.code} – ${p.name}`, value: 1, text: p.actionNeeded ? p.actionNeeded.slice(0, 40) : "—" })) : [{ label: "Nothing pending", value: 0, text: "—" }] },
+        ]}
         recent={{
           title: "Recently updated", href: c.base, empty: "No records yet.",
           items: o.recent.map((r) => ({

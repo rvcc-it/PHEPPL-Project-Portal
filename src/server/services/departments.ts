@@ -337,6 +337,9 @@ export type Overview = {
   total: number; byStatus: StatusCount[]; totalCost: number; links: number;
   /** expected project cost summed per status (same order as byStatus) */
   valueByStatus: number[];
+  /** department overviews: records held by this department (pending action) / by any other department (completed here) */
+  pending: number; completed: number;
+  pendingList: { id: string; code: string; name: string; actionNeeded: string | null; updatedAt: string }[];
   recent: { id: string; code: string; name: string; status: TenderStatus; workType: TenderWorkType; workTypeOther: string | null; updatedAt: string }[];
 };
 
@@ -351,6 +354,12 @@ export async function getRecordOverview(user: SessionUser, dept?: Department): P
     const links = (await db.query(
       `select count(*)::int as n from "proj-dashboard-tender-links" f join "proj-dashboard-tenders" t on t.id = f.tender_id ${w}`, params,
     )).rows[0].n as number;
+    const split = dept
+      ? (await db.query(`select count(*) filter (where t.current_department = $1)::int as pending, count(*) filter (where t.current_department <> $1)::int as completed from "proj-dashboard-tenders" t ${w}`, [dept])).rows[0]
+      : { pending: 0, completed: 0 };
+    const pendingList = dept
+      ? (await db.query(`select t.id, t.code, t.name, t.action_needed, t.updated_at from "proj-dashboard-tenders" t ${w ? `${w} and` : "where"} t.current_department = $1 order by t.updated_at desc limit 6`, [dept])).rows
+      : [];
     const recent = (await db.query(
       `select t.id, t.code, t.name, t.status, t.work_type, t.work_type_other, t.updated_at from "proj-dashboard-tenders" t ${w} order by t.updated_at desc limit 6`, params,
     )).rows;
@@ -359,6 +368,8 @@ export async function getRecordOverview(user: SessionUser, dept?: Department): P
       byStatus: TENDER_STATUSES.map((st) => ({ status: st, n: (s.find((x) => x.status === st)?.n as number | undefined) ?? 0 })),
       valueByStatus: TENDER_STATUSES.map((st) => Number(s.find((x) => x.status === st)?.cost ?? 0)),
       totalCost: s.reduce((a, x) => a + Number(x.cost), 0), links,
+      pending: split.pending as number, completed: split.completed as number,
+      pendingList: pendingList.map((x) => ({ id: x.id, code: x.code, name: x.name, actionNeeded: x.action_needed, updatedAt: x.updated_at })),
       recent: recent.map((x) => ({ id: x.id, code: x.code, name: x.name, status: x.status, workType: x.work_type, workTypeOther: x.work_type_other, updatedAt: x.updated_at })),
     };
   });
