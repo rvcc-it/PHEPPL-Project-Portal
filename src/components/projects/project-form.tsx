@@ -53,6 +53,8 @@ export function ProjectForm({
   });
   const { register, handleSubmit, formState: { errors, isSubmitting }, setError, control, watch } = form;
   const status = watch("status");
+  const ro = edit; // when editing, the project identity block and the values are view only (they come from Marketing & Tender)
+  const roCls = ro ? "bg-muted/40 text-muted-foreground" : "";
   const hydrated = useHydrated();
 
   function pickCover(f: File | null) {
@@ -87,16 +89,16 @@ export function ProjectForm({
     <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5" noValidate>
       <Section title="Project identity">
         <Field label="Project code" htmlFor="code" error={errors.code?.message} hint={edit ? undefined : "Leave blank to auto-generate (PRJ-YYYY-0001)"}>
-          <Input id="code" placeholder="Auto-generated" {...register("code")} aria-invalid={!!errors.code} />
+          <Input id="code" placeholder="Auto-generated" {...register("code")} aria-invalid={!!errors.code} readOnly={ro} className={roCls} />
         </Field>
         <Field label="Project name" htmlFor="name" required error={errors.name?.message}>
-          <Input id="name" {...register("name")} aria-invalid={!!errors.name} />
+          <Input id="name" {...register("name")} aria-invalid={!!errors.name} readOnly={ro} className={roCls} />
         </Field>
         <Field label="Client name" htmlFor="clientName" required error={errors.clientName?.message}>
-          <Input id="clientName" {...register("clientName")} aria-invalid={!!errors.clientName} />
+          <Input id="clientName" {...register("clientName")} aria-invalid={!!errors.clientName} readOnly={ro} className={roCls} />
         </Field>
         <Field label="Location" htmlFor="location" required error={errors.location?.message}>
-          <Input id="location" placeholder="e.g. Riyadh" {...register("location")} aria-invalid={!!errors.location} />
+          <Input id="location" placeholder="e.g. Riyadh" {...register("location")} aria-invalid={!!errors.location} readOnly={ro} className={roCls} />
         </Field>
         <Field label="Main contractor" htmlFor="mainContractor" error={errors.mainContractor?.message}>
           <Input id="mainContractor" {...register("mainContractor")} />
@@ -105,11 +107,15 @@ export function ProjectForm({
           <Input id="consultant" {...register("consultant")} />
         </Field>
         <Field label="Category / discipline" htmlFor="category" required error={errors.category?.message}>
-          <NativeSelect id="category" {...register("category")}>
-            {[...new Set([...(project ? [project.category] : []), ...categories])].map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </NativeSelect>
+          {ro ? (
+            <Input id="category" {...register("category")} readOnly className={roCls} />
+          ) : (
+            <NativeSelect id="category" {...register("category")}>
+              {[...new Set(categories)].map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </NativeSelect>
+          )}
         </Field>
         <Field label="Description" htmlFor="description" className="sm:col-span-2" error={errors.description?.message}>
           <Textarea id="description" rows={3} {...register("description")} />
@@ -174,12 +180,12 @@ export function ProjectForm({
         <Field label="Overall progress (%)" htmlFor="progress" error={errors.progress?.message} hint={status === "completed" ? "Completed projects are set to 100%." : undefined}>
           <Input id="progress" type="number" min={0} max={100} step={1} {...register("progress", { valueAsNumber: true })} aria-invalid={!!errors.progress} />
         </Field>
-        <Field label="Estimated value (INR)" htmlFor="estimatedValue" error={errors.estimatedValue?.message} hint="Your running estimate of the project's value. Starts from the tender's expected cost.">
-          <Input id="estimatedValue" inputMode="decimal" placeholder="0.00" {...register("estimatedValue")} />
+        <Field label="Estimated value (INR)" htmlFor="estimatedValue" error={errors.estimatedValue?.message} hint={ro ? undefined : "Your running estimate of the project's value. Starts from the tender's expected cost."}>
+          <Input id="estimatedValue" inputMode="decimal" placeholder="0.00" {...register("estimatedValue")} readOnly={ro} className={roCls} />
         </Field>
         {canViewContract && (
-          <Field label="Contract value (INR)" htmlFor="contractValue" error={errors.contractValue?.message} hint={canEditContract ? "Restricted – visible only to authorised users." : "Read only."}>
-            <Input id="contractValue" inputMode="decimal" placeholder="0.00" {...register("contractValue")} readOnly={!canEditContract} disabled={!canEditContract} />
+          <Field label="Contract value (INR)" htmlFor="contractValue" error={errors.contractValue?.message} hint={canEditContract && !ro ? "Restricted – visible only to authorised users." : undefined}>
+            <Input id="contractValue" inputMode="decimal" placeholder="0.00" {...register("contractValue")} readOnly={!canEditContract || ro} disabled={!canEditContract} className={roCls} />
           </Field>
         )}
       </Section>
