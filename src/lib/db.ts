@@ -18,8 +18,9 @@ function createPool() {
     connectionString: process.env.DATABASE_URL,
     ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
     // Keep this small: Supabase poolers allow only ~15 connections in total, shared by every running copy of the app.
-    max: Number(process.env.DATABASE_POOL_MAX || 5),
-    idleTimeoutMillis: 10_000, // give idle connections back quickly
+    // On Vercel every serverless instance has its own pool, so default to ONE connection per instance there.
+    max: Number(process.env.DATABASE_POOL_MAX || (process.env.VERCEL ? 1 : 5)),
+    idleTimeoutMillis: process.env.VERCEL ? 3_000 : 10_000, // give idle connections back quickly
   });
 }
 export const pool: Pool = (globalThis.__phepplPool ??= createPool());
