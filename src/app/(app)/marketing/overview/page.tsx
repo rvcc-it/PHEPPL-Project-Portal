@@ -65,6 +65,7 @@ export default async function MarketingOverviewPage() {
           { label: "Tender enquiries", value: q.total, hint: `${q.thisMonth} added this month`, icon: ClipboardList },
           { label: "Average prediction rate", value: q.avgRate === null ? "—" : `${Math.round(q.avgRate)}%`, hint: q.unrated ? `${q.unrated} without a rate` : "Chance of winning, all enquiries", icon: Gauge },
           { label: "High chance (70%+)", value: q.high, hint: "Most likely to be won", icon: ThumbsUp, tone: "good" },
+          { label: "Total approved budget", value: formatMoney(q.budget), hint: `${q.withBudget} of ${q.total} enquiries have a budget · high chance ${formatMoney(q.budgetHigh)}`, icon: Wallet },
           { label: "Added this month", value: q.thisMonth, icon: CalendarPlus },
         ]}
         breakdowns={[

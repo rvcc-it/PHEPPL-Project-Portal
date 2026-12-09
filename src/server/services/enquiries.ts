@@ -132,6 +132,7 @@ export async function getEnquiriesOverview(user: SessionUser) {
       `select count(*)::int as total, avg(prediction_rate) as avg_rate,
               count(*) filter (where prediction_rate >= 70)::int as high, count(*) filter (where prediction_rate >= 40 and prediction_rate < 70)::int as medium,
               count(*) filter (where prediction_rate < 40)::int as low, count(*) filter (where prediction_rate is null)::int as unrated,
+              coalesce(sum(approved_budget), 0) as budget, coalesce(sum(approved_budget) filter (where prediction_rate >= 70), 0) as budget_high, count(approved_budget)::int as with_budget,
               count(*) filter (where date_trunc('month', created_at) = date_trunc('month', now()))::int as this_month
          from "proj-dashboard-tender-enquiries"`,
     )).rows[0];
@@ -139,7 +140,7 @@ export async function getEnquiriesOverview(user: SessionUser) {
     const recent = (await db.query(`select e.* from "proj-dashboard-tender-enquiries" e order by e.created_at desc limit 5`)).rows;
     return {
       total: t.total as number, avgRate: t.avg_rate === null ? null : Number(t.avg_rate), high: t.high as number, medium: t.medium as number, low: t.low as number,
-      unrated: t.unrated as number, thisMonth: t.this_month as number,
+      unrated: t.unrated as number, budget: Number(t.budget), budgetHigh: Number(t.budget_high), withBudget: t.with_budget as number, thisMonth: t.this_month as number,
       byType: TENDER_WORK_TYPES.map((k) => ({ label: TENDER_WORK_TYPE_LABEL[k], n: (types.find((r) => r.k === k)?.n as number | undefined) ?? 0 })),
       recent: recent.map(map),
     };
