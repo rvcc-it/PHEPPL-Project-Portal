@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { withUser, sysQuery, type Db, type Row } from "@/lib/db";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
+import { contractValue } from "@/lib/tender-constants";
 import { projectSchema, type ProjectInput } from "@/lib/validators";
 import { buildProjectWhere, type ProjectFilters } from "@/lib/filters";
 import { assertPerm, type SessionUser } from "@/server/session-user";
@@ -17,12 +18,13 @@ export type ProjectListItem = {
   updatedAt: string; isArchived: boolean; managerId: string | null; managerName: string | null; docCount: number; canEdit: boolean;
   // details carried over from the Marketing & Tender record (empty when the project has none or the viewer cannot see it)
   sourcePerson?: string | null; clientRequirement?: string | null; finalisedDate?: string | null; expectedCost?: string | null; meetingsCount?: number | null; estimatedValue?: string | null;
+  contractValue?: number | null; profitMargin?: string | null; // Marketing & Tender contract value and profit margin
 };
 
 const SORTS: Record<string, string> = {
   code: "p.code", name: "p.name", client: "p.client_name", location: "p.location", manager: "pm.full_name", status: "p.status",
   start: "p.start_date", expected: "p.expected_completion", progress: "p.progress", docs: "doc_count", updated: "p.updated_at",
-  source: "t.source_person", worktype: "p.category", requirement: "t.client_requirement", finalised: "t.finalised_date", cost: "t.expected_cost", meetings: "t.meetings_count", estimated: "p.estimated_value",
+  source: "t.source_person", worktype: "p.category", requirement: "t.client_requirement", finalised: "t.finalised_date", cost: "t.expected_cost", meetings: "t.meetings_count", estimated: "p.estimated_value", margin: "t.profit_margin", contract: "contract_t",
 };
 
 /** wonOnly: only projects that came from a Won Marketing & Tender record. */
@@ -40,7 +42,8 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
               p.actual_completion, p.updated_at, p.is_archived, pm.id as manager_id, pm.full_name as manager_name,
               (select count(*)::int from "proj-dashboard-documents" d where d.project_id = p.id and d.deleted_at is null) as doc_count,
               app_can_edit_project(p.id) as can_edit,
-              t.source_person, t.client_requirement, t.finalised_date, t.expected_cost, t.meetings_count, p.estimated_value,
+              t.source_person, t.client_requirement, t.finalised_date, t.expected_cost, t.meetings_count, p.estimated_value, t.profit_margin,
+              (select e.value::numeric from jsonb_array_elements_text(t.meeting_amounts) with ordinality e(value, n) where e.n <= t.meetings_count and e.value <> '' and e.value::numeric > 0 order by e.n desc limit 1) as contract_t,
               count(*) over()::int as total
          from "proj-dashboard-projects" p left join "proj-dashboard-users" pm on pm.id = p.project_manager_id
          left join "proj-dashboard-tenders" t on t.id = p.tender_id
@@ -56,6 +59,8 @@ export async function listProjects(user: SessionUser, f: ProjectFilters, o: List
       sourcePerson: x.source_person, clientRequirement: x.client_requirement, finalisedDate: x.finalised_date,
       expectedCost: x.expected_cost === null || x.expected_cost === undefined ? null : String(x.expected_cost), meetingsCount: x.meetings_count,
       estimatedValue: x.estimated_value === null || x.estimated_value === undefined ? null : String(x.estimated_value),
+      contractValue: x.contract_t === null || x.contract_t === undefined ? null : Number(x.contract_t),
+      profitMargin: x.profit_margin === null || x.profit_margin === undefined ? null : String(Number(x.profit_margin)),
     }));
     return { items, total: r.rows[0]?.total ?? 0, page, pageSize };
   });
@@ -89,6 +94,7 @@ export type ProjectDetail = {
   startDate: string | null; expectedCompletion: string | null; actualCompletion: string | null; remarks: string | null;
   hasCover: boolean; isArchived: boolean; archivedAt: string | null; createdAt: string; updatedAt: string; createdByName: string | null; updatedByName: string | null;
   contractValue: string | null; currency: string; contractValueVisible: boolean; estimatedValue: string | null;
+  tender: { contractValue: number | null; profitMargin: string | null; expectedCost: string | null } | null; // from the Marketing & Tender record
   caps: { edit: boolean; upload: boolean; deleteDocs: boolean; manageTeam: boolean };
   docCount: number; memberCount: number;
 };
@@ -110,6 +116,7 @@ export async function getProject(user: SessionUser, id: string): Promise<Project
     const p = r.rows[0];
     if (!p) throw new NotFoundError();
     const fin = await db.query(`select contract_value, currency from "proj-dashboard-project-financials" where project_id = $1`, [id]);
+    const tr = p.tender_id ? (await db.query(`select meeting_amounts, meetings_count, profit_margin, expected_cost from "proj-dashboard-tenders" where id = $1`, [p.tender_id])).rows[0] : undefined;
     return {
       id: p.id, code: p.code, name: p.name, clientName: p.client_name, mainContractor: p.main_contractor, consultant: p.consultant,
       location: p.location, description: p.description, category: p.category, managerId: p.project_manager_id, managerName: p.manager_name,
@@ -119,6 +126,7 @@ export async function getProject(user: SessionUser, id: string): Promise<Project
       estimatedValue: p.estimated_value === null || p.estimated_value === undefined ? null : String(p.estimated_value),
       contractValue: fin.rows[0]?.contract_value ?? null, currency: fin.rows[0]?.currency ?? "INR",
       contractValueVisible: hasPerm(user, PERMS.projectViewContractValue),
+      tender: tr ? { contractValue: contractValue(Array.isArray(tr.meeting_amounts) ? (tr.meeting_amounts as string[]) : [], tr.meetings_count as number), profitMargin: tr.profit_margin === null ? null : String(Number(tr.profit_margin)), expectedCost: tr.expected_cost === null ? null : String(tr.expected_cost) } : null,
       caps: { edit: p.c_edit, upload: p.c_upload, deleteDocs: p.c_del, manageTeam: p.c_team },
       docCount: p.doc_count, memberCount: p.member_count,
     };

@@ -23,6 +23,7 @@ import { listActivity } from "@/server/services/activity-log";
 import { getSettings } from "@/server/services/settings";
 import { NotFoundError } from "@/lib/errors";
 import { PERMS, hasPerm } from "@/lib/permissions";
+import { formatMargin } from "@/lib/tender-constants";
 import { formatBytes, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { listParams, str, type SP } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -122,13 +123,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {tab === "purchases" && (
         <section className="rounded-xl border bg-card p-5 shadow-card">
           <h2 className="mb-4 text-sm font-semibold">Purchases</h2>
-          <PurchasesPanel projectId={p.id} />
+          <PurchasesPanel projectId={p.id} mode="view" />
         </section>
       )}
       {tab === "subcontracts" && (
         <section className="rounded-xl border bg-card p-5 shadow-card">
           <h2 className="mb-4 text-sm font-semibold">Sub Contracts</h2>
-          <PurchasesPanel projectId={p.id} kind="subcontract" />
+          <PurchasesPanel projectId={p.id} kind="subcontract" mode="view" />
         </section>
       )}
       {tab === "bills" && (
@@ -184,6 +185,9 @@ async function OverviewTab({ p, user, daysLeft, open, elapsedPct, canDownload }:
             <Info label="Start date">{formatDate(p.startDate)}</Info>
             <Info label="Expected completion">{formatDate(p.expectedCompletion)}</Info>
             <Info label="Actual completion">{formatDate(p.actualCompletion)}</Info>
+            {p.tender && <Info label="Contract value (tender)">{p.tender.contractValue === null ? "—" : formatMoney(p.tender.contractValue)}</Info>}
+            {p.tender && <Info label="Profit margin">{formatMargin(p.tender.profitMargin)}</Info>}
+            {p.tender && <Info label="Exp. project cost">{formatMoney(p.tender.expectedCost)}</Info>}
             <Info label="Estimated value">{formatMoney(p.estimatedValue)}</Info>
             {p.contractValueVisible && <Info label="Contract value">{formatMoney(p.contractValue)}</Info>}
             <Info label="Created">{formatDateTime(p.createdAt)}{p.createdByName ? ` · ${p.createdByName}` : ""}</Info>

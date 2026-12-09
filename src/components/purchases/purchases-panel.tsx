@@ -62,8 +62,8 @@ function PurchaseForm({ projectId, kind, purchase, nextNo, onDone, onCancel }: {
 }
 
 /** All purchases of one Won project: list, and (with manage permission) add / edit / delete. Used in the Purchases section and on the project page. */
-/** mode "accounts": read only, except that Accounts can switch a row between Paid and Unpaid. */
-export function PurchasesPanel({ projectId, kind = "purchase", mode = "purchases" }: { projectId: string; kind?: PurchaseKind; mode?: "purchases" | "accounts" }) {
+/** mode "view": read only, nothing can be changed (project page). mode "accounts": read only, except that Accounts can switch a row between Paid and Unpaid. */
+export function PurchasesPanel({ projectId, kind = "purchase", mode = "purchases" }: { projectId: string; kind?: PurchaseKind; mode?: "purchases" | "accounts" | "view" }) {
   const T = KIND_TEXT[kind];
   const router = useRouter();
   const [result, setResult] = useState<{ id: string; data?: Loaded; error?: string } | null>(null);
