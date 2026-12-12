@@ -24,6 +24,7 @@ export type DashboardData = {
   timeline: { id: string; code: string; name: string; start: string; expected: string; actual: string | null; status: string; progress: number }[];
   monthly: MonthPoint[]; // a = projects started, b = activity events
   docsOverTime: MonthPoint[]; // a = uploads
+  deadlines: { overdue: number; due7: number; due30: number; none: number; upcoming: { id: string; code: string; name: string; status: string; date: string; days: number; managerName: string | null }[] };
   attention: { id: string; code: string; name: string; status: string; progress: number; reason: string; managerName: string | null }[];
 };
 
@@ -109,7 +110,23 @@ export async function getDashboard(user: SessionUser, f: ProjectFilters): Promis
       params,
     )).rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status, progress: r.progress, reason: r.reason, managerName: r.manager_name }));
 
+    const open = `${where} and p.status in ('planning','active','on_hold')`;
+    const dl = (await db.query(
+      `select count(*) filter (where p.expected_completion < current_date)::int as overdue,
+              count(*) filter (where p.expected_completion >= current_date and p.expected_completion <= current_date + 7)::int as due7,
+              count(*) filter (where p.expected_completion >= current_date and p.expected_completion <= current_date + 30)::int as due30,
+              count(*) filter (where p.expected_completion is null)::int as none
+         ${FROM} where ${open}`,
+      params,
+    )).rows[0];
+    const dlList = (await db.query(
+      `select p.id, p.code, p.name, p.status, p.expected_completion, (p.expected_completion - current_date)::int as days, pm.full_name as manager_name
+         ${FROM} where ${open} and p.expected_completion is not null order by p.expected_completion limit 6`,
+      params,
+    )).rows.map((r) => ({ id: r.id as string, code: r.code as string, name: r.name as string, status: r.status as string, date: r.expected_completion as string, days: r.days as number, managerName: r.manager_name as string | null }));
+
     return {
+      deadlines: { overdue: dl.overdue, due7: dl.due7, due30: dl.due30, none: dl.none, upcoming: dlList },
       kpis: {
         total: k.total, active: k.active, completed: k.completed, onHold: k.on_hold, planning: k.planning, cancelled: k.cancelled, attention: k.attention,
         documents: d.total, newProjectsThisMonth: k.new_month, docsThisMonth: d.this_month, docsLastMonth: d.last_month,

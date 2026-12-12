@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { AlarmClock, AlertTriangle, CalendarClock } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FilterPanel } from "@/components/dashboard/filter-panel";
@@ -43,6 +43,46 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       />
       <FilterPanel options={options} saved={saved} canSave={hasPerm(user, PERMS.filterSave)} scope="dashboard" />
       <KpiCards k={data.kpis} filters={filters} />
+
+      <section className="mb-6 rounded-xl border bg-card p-4 shadow-card">
+        <header className="mb-3 flex items-center gap-2">
+          <CalendarClock className="size-4 text-primary" />
+          <h3 className="text-sm font-semibold">Project deadlines</h3>
+          <span className="text-xs text-muted-foreground">open projects, by expected completion date</span>
+        </header>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { label: "Overdue", value: data.deadlines.overdue, tone: data.deadlines.overdue > 0 ? "text-rose-600 dark:text-rose-400" : "" },
+            { label: "Due in 7 days", value: data.deadlines.due7, tone: data.deadlines.due7 > 0 ? "text-amber-600 dark:text-amber-400" : "" },
+            { label: "Due in 30 days", value: data.deadlines.due30, tone: "" },
+            { label: "No deadline set", value: data.deadlines.none, tone: "text-muted-foreground" },
+          ].map((c) => (
+            <div key={c.label} className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">{c.label}</p>
+              <p className={`mt-1 text-2xl font-semibold tabular-nums ${c.tone}`}>{c.value}</p>
+            </div>
+          ))}
+        </div>
+        {data.deadlines.upcoming.length > 0 && (
+          <ul className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {data.deadlines.upcoming.map((d) => (
+              <li key={d.id}>
+                <Link href={`/projects/${d.id}`} className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40 hover:bg-muted/40">
+                  <AlarmClock className={`size-4 shrink-0 ${d.days < 0 ? "text-rose-500" : "text-muted-foreground"}`} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{d.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{d.code} · {d.managerName ?? "Unassigned"}</div>
+                    <div className={`mt-1 text-xs font-medium ${d.days < 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`}>
+                      {d.date.slice(8, 10)}-{d.date.slice(5, 7)}-{d.date.slice(0, 4)} · {d.days < 0 ? `overdue by ${-d.days} day${d.days === -1 ? "" : "s"}` : d.days === 0 ? "due today" : `in ${d.days} day${d.days === 1 ? "" : "s"}`}
+                    </div>
+                  </div>
+                  <StatusBadge status={d.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <ChartCard title="Projects by status" subtitle="Click a slice to filter">

@@ -39,7 +39,22 @@ export async function getProjectsOverview(user: SessionUser) {
     const recent = (await db.query(
       `select p.id, p.code, p.name, p.status, p.progress, p.updated_at from "proj-dashboard-projects" p where ${where} order by p.updated_at desc limit 6`,
     )).rows;
+    // deadlines of projects that are still open (planning / active / on hold)
+    const open = `${where} and p.status in ('planning','active','on_hold')`;
+    const dl = (await db.query(
+      `select count(*) filter (where p.expected_completion < current_date)::int as overdue,
+              count(*) filter (where p.expected_completion >= current_date and p.expected_completion <= current_date + 7)::int as due7,
+              count(*) filter (where p.expected_completion >= current_date and p.expected_completion <= current_date + 30)::int as due30,
+              count(*) filter (where p.expected_completion is null)::int as none
+         from "proj-dashboard-projects" p where ${open}`,
+    )).rows[0];
+    const dlList = (await db.query(
+      `select p.id, p.code, p.name, p.status, p.expected_completion, (p.expected_completion - current_date)::int as days
+         from "proj-dashboard-projects" p where ${open} and p.expected_completion is not null order by p.expected_completion limit 6`,
+    )).rows;
     return {
+      deadlines: { overdue: dl.overdue as number, due7: dl.due7 as number, due30: dl.due30 as number, none: dl.none as number,
+        upcoming: dlList.map((x) => ({ id: x.id as string, code: x.code as string, name: x.name as string, status: x.status as string, date: x.expected_completion as string, days: x.days as number })) },
       total: t.total as number, avgProgress: t.avg_progress as number, documents: docs, byStatus: fill(PROJECT_STATUSES, s),
       recent: recent.map((x) => ({ id: x.id as string, code: x.code as string, name: x.name as string, status: x.status as string, progress: x.progress as number })),
     };
